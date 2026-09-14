@@ -1,0 +1,63 @@
+from fastapi import APIRouter, HTTPException, Depends
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+from typing import List, Optional
+from backend.app.rag.pipeline import RAGPipeline
+from backend.app.core.logger import logger
+
+router = APIRouter()
+
+class Message(BaseModel):
+    role: str
+    content: str
+    
+class QueryRequest(BaseModel):
+    question: str
+    session_id: Optional[str] = None
+    history: Optional[List[Message]] = []
+
+class Citation(BaseModel):
+    title: str
+    source: str
+    snippet: Optional[str] = None
+    page: Optional[int] = None
+
+class QueryResponse(BaseModel):
+    answer: str
+    citations: List[Citation]
+
+def get_rag_pipeline() -> RAGPipeline:
+    from backend.app.main import rag_pipeline
+    if not rag_pipeline:
+        logger.error("Attempted RAG query before engine initialization.")
+        raise HTTPException(status_code=500, detail="RAG Pipeline not initialized")
+    return rag_pipeline
+
+@router.post("/query", response_model=QueryResponse)
+async def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
+    try:
+        result = pipeline.answer_question(request.question, request.history)
+        return QueryResponse(
+            answer=result["answer"],
+            citations=[Citation(**c) for c in result["citations"]]
+        )
+    except Exception as e:
+        logger.error(f"Failed handling /query request: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/stream")
+async def stream_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
+    """Async generator stream using Server-Sent Events (SSE)."""
+    try:
+        logger.info("Opening HTTP Server-Sent Event connection for streaming.")
+        return StreamingResponse(
+            pipeline.answer_question_stream(request.question, request.history),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive"
+            }
+        )
+    except Exception as e:
+        logger.error(f"Failed handling /stream request: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
