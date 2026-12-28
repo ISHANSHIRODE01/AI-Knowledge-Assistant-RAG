@@ -28,17 +28,16 @@ class RAGPipeline:
 
     def _prepare_context(self, question: str):
 
-        docs = self.retriever.retrieve(question)
+        with self.retriever.store.lock:
+            docs = self.retriever.retrieve(question)
 
         if not docs:
             return None, []
 
-        from backend.app.main import vector_store
-
         citations = CitationService.extract_citations(
             docs,
             question,
-            vector_store.embeddings
+            self.retriever.store.embeddings
         )
 
         context_blocks = []
@@ -159,7 +158,9 @@ Context:
 
     async def answer_question_stream(self, question: str, history=None):
         import json
-        context, citations = self._prepare_context(question)
+        from starlette.concurrency import run_in_threadpool
+
+        context, citations = await run_in_threadpool(self._prepare_context, question)
 
         # 1. Send initial citations
         yield f"data: {json.dumps({'citations': citations, 'chunk': ''})}\n\n"

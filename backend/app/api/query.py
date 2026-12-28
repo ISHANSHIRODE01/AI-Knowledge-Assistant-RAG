@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from backend.app.rag.pipeline import RAGPipeline
 from backend.app.core.logger import logger
@@ -9,12 +9,12 @@ router = APIRouter()
 
 class Message(BaseModel):
     role: str
-    content: str
+    content: str = Field(max_length=12000)
     
 class QueryRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=4000)
     session_id: Optional[str] = None
-    history: Optional[List[Message]] = []
+    history: Optional[List[Message]] = Field(default_factory=list, max_length=20)
 
 class Citation(BaseModel):
     title: str
@@ -30,11 +30,13 @@ def get_rag_pipeline() -> RAGPipeline:
     from backend.app.main import rag_pipeline
     if not rag_pipeline:
         logger.error("Attempted RAG query before engine initialization.")
-        raise HTTPException(status_code=500, detail="RAG Pipeline not initialized")
+        raise HTTPException(status_code=503, detail="RAG pipeline not initialized")
+    if not rag_pipeline.retriever.store.is_ready:
+        raise HTTPException(status_code=503, detail="Search index is empty")
     return rag_pipeline
 
 @router.post("/query", response_model=QueryResponse)
-async def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
+def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
     try:
         result = pipeline.answer_question(request.question, request.history)
         return QueryResponse(
@@ -43,7 +45,7 @@ async def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends
         )
     except Exception as e:
         logger.error(f"Failed handling /query request: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Query failed")
 
 @router.post("/stream")
 async def stream_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
@@ -60,4 +62,4 @@ async def stream_documents(request: QueryRequest, pipeline: RAGPipeline = Depend
         )
     except Exception as e:
         logger.error(f"Failed handling /stream request: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Query failed")

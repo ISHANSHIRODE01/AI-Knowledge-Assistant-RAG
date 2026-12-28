@@ -1,7 +1,6 @@
 import os
 from typing import List
 from langchain_core.documents import Document
-from sentence_transformers import CrossEncoder
 from backend.app.vector_store.faiss_store import FAISSIndexStore
 from backend.app.core.config import settings
 from backend.app.core.logger import logger
@@ -27,6 +26,10 @@ class DocumentRetriever:
         self.bm25 = None
         self.corpus_docs = []
 
+        self.cross_encoder = self._load_cross_encoder()
+        self._initialize_bm25()
+
+    def _load_cross_encoder(self):
         logger.info("Loading Cross Encoder Reranker")
 
         model_name = "cross-encoder/ms-marco-MiniLM-L-6-v2"
@@ -35,17 +38,19 @@ class DocumentRetriever:
             model_name = local_path
 
         try:
-            self.cross_encoder = CrossEncoder(
+            from sentence_transformers import CrossEncoder
+
+            return CrossEncoder(
                 model_name,
                 max_length=512
             )
         except Exception as e:
             logger.warning(f"Cross Encoder unavailable: {e}")
-            self.cross_encoder = None
-
-        self._initialize_bm25()
+            return None
 
     def _initialize_bm25(self):
+        self.bm25 = None
+        self.corpus_docs = []
 
         if not self.store.vector_store:
             return

@@ -1,5 +1,3 @@
-import json
-import re
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
 from backend.app.core.constants import QA_PROMPT_TEMPLATE
@@ -10,16 +8,13 @@ from backend.app.services.text_cleaner import TextCleaner
 class LLMGenerator:
     def __init__(self, provider: str = "groq"):
         self.provider = provider
-        # Always use Llama-3.3-70b as it is the most stable production model on Groq currently
-        logger.info("Initializing Groq Llama-3.3-70b Chat Model (Stream Enabled).")
+        logger.info("Initializing Groq model %s", settings.GROQ_MODEL)
         self.llm = ChatGroq(
-            model_name="llama-3.3-70b-versatile",
+            model_name=settings.GROQ_MODEL,
             temperature=0.0,
+            timeout=30,
             groq_api_key=settings.GROQ_API_KEY,
-            model_kwargs={
-                "frequency_penalty": 0.8, # Increased to aggressively prevent word repeats
-                "presence_penalty": 0.5
-            }
+            max_tokens=1024,
         )
 
     def _build_messages(self, question: str, context: str, history=None):
@@ -71,7 +66,7 @@ class LLMGenerator:
             return self._clean_response(response.content)
         except Exception as e:
             logger.error(f"Groq API Error: {e}")
-            return f"Error: {e}"
+            raise RuntimeError("Answer generation failed") from e
 
     async def generate_response_stream(self, question: str, context: str, history=None):
         messages = self._build_messages(question, context, history)
@@ -96,4 +91,4 @@ class LLMGenerator:
                     
         except Exception as e:
             logger.error(f"Groq Invocation Error: {e}")
-            yield f"\n[Error: {e}]"
+            yield "\nAnswer generation failed. Please try again."

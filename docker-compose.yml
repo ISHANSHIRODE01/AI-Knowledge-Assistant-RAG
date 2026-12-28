@@ -1,35 +1,26 @@
-version: '3.8'
-
 services:
-  api:
+  app:
     build:
       context: .
       dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend/app:/app/backend/app
-      - ./data:/app/data
     environment:
-      - GROQ_API_KEY=${GROQ_API_KEY}
-      - EMBEDDING_PROVIDER=huggingface
-      - LLM_PROVIDER=groq
-      - FAISS_INDEX_PATH=data/faiss_index
-    restart: unless-stopped
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY in .env}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      INGEST_API_KEY: ${INGEST_API_KEY:-}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - rag-data:/app/data
+      - model-cache:/app/model-cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 180s
+      retries: 6
 
-  frontend:
-    image: node:18-alpine
-    working_dir: /app
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    command: >
-      sh -c "npm install && npm start"
-    environment:
-      - WDS_SOCKET_PORT=0
-      - CHOKIDAR_USEPOLLING=true
-      - REACT_APP_API_URL=http://localhost:8000/api/v1
-    depends_on:
-      - api
+volumes:
+  rag-data:
+  model-cache:

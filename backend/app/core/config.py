@@ -30,12 +30,19 @@ class Settings(BaseSettings):
 
     # Providers
     GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     EMBEDDING_PROVIDER: str = "huggingface"
     LLM_PROVIDER: str = "groq"
     LOG_LEVEL: str = "INFO"
 
     # Index location
     FAISS_INDEX_PATH: str = "data/faiss_index"
+
+    DEMO_CORPUS_PATH: str = ""
+    INGEST_API_KEY: str = ""
+    MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
+    CORS_ORIGINS: list[str] = []
+    STATIC_DIR: str = ""
 
     # Chunking
     CHUNK_SIZE: int = 500

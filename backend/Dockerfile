@@ -1,20 +1,27 @@
-FROM python:3.10-slim
-
+FROM node:22-bookworm-slim AS frontend
 WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+ARG REACT_APP_API_URL=/api/v1
+ENV REACT_APP_API_URL=$REACT_APP_API_URL
+RUN npm run build
 
-# Install system dependencies for build and extensions
-RUN apt-get update && apt-get install -y build-essential curl
-
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY ./app ./backend/app
-COPY ./data ./data
-
+FROM python:3.11-slim-bookworm
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 \
+    STATIC_DIR=/app/frontend-build \
+    DEMO_CORPUS_PATH=/app/fixtures/demo-corpus-v1.json \
+    HF_HOME=/app/model-cache
+COPY backend/requirements.txt backend/requirements-base.txt ./
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
+    pip install --no-cache-dir -r requirements.txt
+COPY backend/ backend/
+COPY scripts/build_vector_db.py scripts/build_vector_db.py
+COPY fixtures/ fixtures/
+COPY --from=frontend /app/build /app/frontend-build
+RUN useradd --create-home appuser && mkdir -p /app/data /app/model-cache && \
+    chown appuser:appuser /app/data /app/model-cache
+USER appuser
 EXPOSE 8000
-
-ENV PYTHONPATH=/app
-
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec python -m uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -34,6 +34,7 @@ the rest of the app depends on:
 from __future__ import annotations
 
 import os
+from threading import RLock
 from typing import Any, Sequence
 
 from langchain_community.vectorstores import FAISS
@@ -48,6 +49,7 @@ class FAISSIndexStore:
     """Thin wrapper around a LangChain FAISS index with explicit lifecycle."""
 
     def __init__(self, embedding_provider: str = "huggingface"):
+        self.lock = RLock()
         self.embedding_provider = embedding_provider
         logger.info("Initialising embedding model (provider=%s)", embedding_provider)
         self.embeddings = get_embedding_model(embedding_provider)
@@ -152,7 +154,7 @@ class FAISSIndexStore:
 
     @property
     def is_ready(self) -> bool:
-        return self.vector_store is not None
+        return self.vector_store is not None and self.vector_store.index.ntotal > 0
 
     def chunk_count(self) -> int:
         if self.vector_store is None:

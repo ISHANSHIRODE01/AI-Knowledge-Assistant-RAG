@@ -1,5 +1,10 @@
-import os
+import json
+from pathlib import Path
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from backend.app.core.logger import logger
+from scripts.build_vector_db import _chunk_documents
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.query import router as query_router
 from backend.app.api.ingest import router as ingest_router
@@ -8,37 +13,41 @@ from backend.app.vector_store.faiss_store import FAISSIndexStore
 from backend.app.rag.pipeline import RAGPipeline
 from backend.app.core.config import settings
 
-app = FastAPI(title=settings.PROJECT_NAME)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-vector_store = FAISSIndexStore(embedding_provider=settings.EMBEDDING_PROVIDER)
+vector_store = None
 rag_pipeline = None
 
-@app.on_event("startup")
-async def startup_event():
-    global rag_pipeline
-    
-    # Check if index exists
-    index_path = settings.FAISS_INDEX_PATH
-    if os.path.exists(os.path.join(index_path, "index.faiss")):
-        try:
-            vector_store.load_index(index_path)
-            print(f"Loaded existing FAISS index from {index_path}")
-        except Exception as e:
-            print(f"Failed to load FAISS index: {e}")
-            vector_store.initialize_empty_store()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global vector_store, rag_pipeline
+
+    vector_store = FAISSIndexStore(embedding_provider=settings.EMBEDDING_PROVIDER)
+    index_path = Path(settings.FAISS_INDEX_PATH)
+    if (index_path / "index.faiss").exists():
+        vector_store.load_index(str(index_path))
+        dimensions = len(vector_store.embeddings.embed_query("index readiness"))
+        if vector_store.vector_store.index.d != dimensions:
+            raise RuntimeError("Index dimensions differ from the configured embedding model. Rebuild the index.")
+    elif settings.DEMO_CORPUS_PATH:
+        records = json.loads(Path(settings.DEMO_CORPUS_PATH).read_text(encoding="utf-8"))
+        vector_store.create_from_chunks(_chunk_documents(records))
+        vector_store.save_index(str(index_path))
     else:
-        print("Initializing empty FAISS index")
-        vector_store.initialize_empty_store()
-        
+        logger.info("Starting without an index. Ingest documents or configure DEMO_CORPUS_PATH.")
+
     rag_pipeline = RAGPipeline(vector_store)
+    yield
+
+
+app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
+if settings.CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-Ingest-API-Key"],
+    )
+
 
 @app.get("/")
 async def root():
@@ -47,6 +56,14 @@ async def root():
 app.include_router(query_router, prefix="/api/v1")
 app.include_router(ingest_router, prefix="/api/v1")
 app.include_router(health_router, prefix="/api/v1")
+
+if settings.STATIC_DIR:
+    app.mount("/", StaticFiles(directory=settings.STATIC_DIR, html=True), name="frontend")
+else:
+    @app.get("/")
+    async def root():
+        return {"message": "AI Knowledge Assistant API", "docs": "/docs"}
+
 
 if __name__ == "__main__":
     import uvicorn

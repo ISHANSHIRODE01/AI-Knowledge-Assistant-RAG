@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000/api/v1';
+const API_BASE_URL = process.env.REACT_APP_API_URL || '/api/v1';
 
 export const queryAPI = async (question, history = []) => {
     const response = await axios.post(`${API_BASE_URL}/query`, {
@@ -30,6 +30,7 @@ export const streamAPI = async (question, history = [], onChunk, onCitations, on
             })
         });
 
+        if (!response.ok) throw new Error(`Query failed (HTTP ${response.status}).`);
         if (!response.body) throw new Error("ReadableStream not supported in this browser.");
 
         const reader = response.body.getReader();

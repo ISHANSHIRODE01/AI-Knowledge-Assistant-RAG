@@ -1,0 +1,17 @@
+[
+  {
+    "id": "demo-rag",
+    "text": "Retrieval-augmented generation separates evidence retrieval from answer generation. The retriever finds relevant passages in an indexed corpus. The generator receives those passages with the user's question and can use them to ground its answer.",
+    "metadata": {"title": "Demo notes: Retrieval-augmented generation", "source": "Demo corpus v1"}
+  },
+  {
+    "id": "demo-hybrid",
+    "text": "Dense retrieval compares vector representations to find semantic matches. BM25 ranks documents using lexical signals, including term frequency and document length. A hybrid system combines the two candidate lists so paraphrases and exact terminology can both be found.",
+    "metadata": {"title": "Demo notes: Dense and lexical search", "source": "Demo corpus v1"}
+  },
+  {
+    "id": "demo-reranking",
+    "text": "A cross-encoder reranker reads each candidate passage together with the original query and assigns a relevance score. Reranking can improve result order, but it adds inference latency. Limiting reranking to a shortlist reduces that cost.",
+    "metadata": {"title": "Demo notes: Reranking and latency", "source": "Demo corpus v1"}
+  }
+]

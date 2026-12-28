@@ -45,7 +45,7 @@ def run_hybrid_query(user_query: str):
             print(f"- {citation['title']} (Source: {citation['source']})")
 
         # 3. Generate Answer
-        print(f"\n[*] Sending context and query to Groq (Model: llama-3.3-70b-versatile)...")
+        print(f"\n[*] Sending context and query to Groq (Model: {settings.GROQ_MODEL})...")
         result = pipeline.answer_question(user_query)
         
         print("\n========= AI ANSWER =========")

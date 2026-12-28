@@ -2,7 +2,7 @@
 
 A retrieval-augmented generation system that answers questions over research papers using **hybrid dense + sparse retrieval** followed by **cross-encoder reranking**, with a **measured** evaluation of every component so it's obvious which parts earn their cost.
 
-- FastAPI backend, React frontend, FAISS + BM25, Groq-hosted Llama 3.3 70B, all cited answers streamed via SSE.
+- FastAPI backend, React frontend, FAISS + BM25, Groq-hosted GPT-OSS 120B, all cited answers streamed via SSE.
 - Full ablation harness in `evaluation/` with hand-verified metric implementations and reproducible numbers on a real corpus.
 
 ---
@@ -72,7 +72,7 @@ The UI also supports online ingestion via `POST /api/v1/ingest` (PDF upload) and
 Multi-query expansion, hybrid FAISS + BM25 union, cross-encoder rerank with `cross-encoder/ms-marco-MiniLM-L-6-v2`, chunk-level dedup. `MAX_CONTEXT_CHUNKS = 6` is what's actually passed to the LLM.
 
 **Generation (`backend/app/rag/generator.py`)**
-`langchain-groq` `ChatGroq` with `llama-3.3-70b-versatile`, temperature 0.0, streamed via FastAPI SSE. The system prompt is deliberately narrow — the model may only cite from the retrieved context.
+`langchain-groq` `ChatGroq` with `openai/gpt-oss-120b`, temperature 0.0, streamed via FastAPI SSE. The system prompt is deliberately narrow — the model may only cite from the retrieved context.
 
 **Vector store (`backend/app/vector_store/faiss_store.py`)**
 Thin wrapper around LangChain-FAISS. Note: this source package **used to be gitignored by accident** — a bare `vector_store/` pattern in `.gitignore` matched both the intended root-level artifact directory *and* the source package at `backend/app/vector_store/`, so a fresh clone raised `ModuleNotFoundError` on startup. The pattern is now anchored (`/vector_store/`) and this module is committed.
@@ -84,7 +84,7 @@ Metrics implemented from definitions (with hand-computed unit tests), an eval-se
 
 ## Tech stack
 
-- **Backend**: FastAPI, LangChain, Groq (`llama-3.3-70b-versatile`), FAISS, `rank-bm25`, `sentence-transformers` (cross-encoder reranking).
+- **Backend**: FastAPI, LangChain, Groq (`openai/gpt-oss-120b`), FAISS, `rank-bm25`, `sentence-transformers` (cross-encoder reranking).
 - **Embeddings**: `sentence-transformers/all-MiniLM-L6-v2`, 384-dim, cosine similarity via normalised vectors.
 - **Frontend**: React 18, TailwindCSS, `react-markdown` (renders LaTeX and code).
 - **Infra**: Docker Compose for dev.
@@ -94,33 +94,67 @@ Weights are **not** committed. The embedding and reranker models download from H
 
 ---
 
-## Setup
+## Run the showcase
 
-Prerequisites: Python 3.10+, Node 18+, a Groq API key.
+1. Copy `.env.example` to `.env` and set `GROQ_API_KEY`.
+2. From the repository root run `docker compose up --build`.
+3. Open `http://localhost:8000` and ask **How do dense search and BM25 complement each other?**
 
-```bash
-# 1. environment
-cp .env.example .env       # then edit GROQ_API_KEY
+The first start downloads the embedding and reranking models and indexes the three
+original notes in [demo corpus v1](fixtures/demo-corpus-v1.json). The seeded corpus
+is separate from the arXiv benchmark above. Compose keeps the index and model cache
+in named volumes. An existing index takes precedence over the fixture.
 
-# 2. backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r backend/requirements.txt
-python scripts/fetch_arxiv.py --per-category 175    # ~5 min, arxiv API rate limit
-python scripts/prepare_documents.py
-python scripts/build_vector_db.py                    # ~3 min on CPU
-uvicorn backend.app.main:app --reload --port 8000
+### Stack and host configuration
 
-# 3. frontend
-cd frontend && npm install && npm start              # http://localhost:3000
-```
+| Layer | Runtime |
+| --- | --- |
+| UI | React 18, Tailwind 3, production build with Node 22 |
+| API | Python 3.11, FastAPI, Uvicorn, server-sent events |
+| Retrieval | LangChain, FAISS CPU, BM25, MiniLM embeddings and cross-encoder reranking |
+| Generation | Groq, model defaults to `openai/gpt-oss-120b` |
+| Storage | Local FAISS files and a Hugging Face model cache |
 
-Or with Docker:
+Deploy one Docker web service using the repository root as its build context and
+`backend/Dockerfile` as its Dockerfile. The container serves the UI and API on
+the same origin and listens on `PORT` (default `8000`). Configure the host health
+check on `/api/v1/ready`. `/api/v1/health` is a liveness endpoint. Allow the
+first start time to download model weights. Use one replica for the local
+index. Attach writable storage at `/app/data` if you need to retain ingestion
+across redeploys. The versioned corpus is seeded again on a fresh filesystem.
 
-```bash
-docker-compose up --build
-```
+| Setting | Where and when to set it |
+| --- | --- |
+| `GROQ_API_KEY` | Required runtime secret for live answers |
+| `GROQ_MODEL` | Optional runtime override for the Groq model |
+| `INGEST_API_KEY` | Optional server-side secret. An empty value disables ingestion |
+| `MAX_UPLOAD_BYTES` | Optional runtime PDF limit, defaults to 10 MiB |
+| `DEMO_CORPUS_PATH` | Runtime seed path. The image defaults to the bundled fixture |
+| `FAISS_INDEX_PATH` | Runtime index directory. Defaults to `data/faiss_index` |
+| `REACT_APP_API_URL` | Frontend build-time URL. Defaults to the same-origin `/api/v1` |
+| `CORS_ORIGINS` | Runtime JSON array of allowed origins for a separately hosted frontend |
 
----
+Send `X-Ingest-API-Key` only from an administrative client when ingestion is
+enabled. Use `POST /api/v1/ingest` with a multipart PDF field named `file`, or
+`POST /api/v1/ingest/arxiv` with a `query` and optional `max_docs`. Keep the
+showcase in read-only mode by leaving the ingestion secret blank. On a public
+host, apply request quotas to query and stream routes at the ingress to control
+Groq usage.
+
+### Local development and verification
+
+Use Python 3.11 and Node 22. Install `backend/requirements.txt` in a virtual
+environment, set `GROQ_API_KEY` and `DEMO_CORPUS_PATH=fixtures/demo-corpus-v1.json`
+in the root `.env`. Set `FAISS_INDEX_PATH=data/demo_index` to keep the demo separate from the benchmark, then run `python -m uvicorn backend.app.main:app --reload`
+from the repository root. In `frontend/`, run `npm ci` and `npm start` to use
+the development proxy on port 3000.
+
+For the offline smoke suite, run `python -m pip install -r backend/requirements-test.txt`
+and `python -m pytest -q` from the repository root. CI runs that suite and the
+production frontend build and checks the Docker build. The smoke tests use real FAISS and BM25 with
+deterministic embeddings and a stubbed LLM. To build a separate arXiv index,
+follow the retrieval reproduction commands above and set `FAISS_INDEX_PATH`
+to that index directory.
 
 ## Repository layout
 
