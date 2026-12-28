@@ -1,13 +1,28 @@
 # AI Knowledge Assistant — RAG over arXiv Papers
 
-A retrieval-augmented generation system that answers questions over research papers using **hybrid dense + sparse retrieval** followed by **cross-encoder reranking**, with a **measured** evaluation of every component so it's obvious which parts earn their cost.
+A retrieval-augmented generation system that answers questions over research papers using **hybrid dense + sparse retrieval** with optional **cross-encoder reranking**, with passage-level citations and a versioned serving benchmark.
 
 - FastAPI backend, React frontend, FAISS + BM25, Groq-hosted GPT-OSS 120B, all cited answers streamed via SSE.
 - Full ablation harness in `evaluation/` with hand-verified metric implementations and reproducible numbers on a real corpus.
 
 ---
 
-## Measured retrieval performance
+## Serving benchmark
+
+The [serving evaluation](evaluation/run_serving_eval.py) exercises the same retriever
+and streamed answer pipeline as the API. It pairs [48 questions with manually assigned passage labels](evaluation/research-questions-v1.json)
+with a [versioned corpus](fixtures/research-corpus-v1.json) of 19 passages, including
+curated notes for eight arXiv papers. The questions cover terminology, paraphrases,
+cross-paper comparisons, and questions the corpus cannot answer. Exact-title
+lookup is reported separately. See the [benchmark report](evaluation/SERVING_REPORT.md).
+
+```bash
+python -m evaluation.run_serving_eval
+# For a local retrieval-only run that does not call Groq:
+python -m evaluation.run_serving_eval --retrieval-only
+```
+
+## Historical retrieval experiment
 
 Corpus: 561 arXiv papers (cs.AI, cs.LG, cs.CL, cs.CV), chunked into 2,718 pieces of 500 characters with 100-character overlap.
 Eval: 100 title-query examples (a paper title is the query; all chunks of that paper are the ground-truth set). Macro-averaged across queries.
@@ -41,68 +56,25 @@ python evaluation/run_eval.py
 
 ## Architecture
 
-```mermaid
-graph LR
-    UI[React chat] -->|SSE| API[FastAPI]
-    API --> Retriever
-    subgraph Retriever
-      Dense[FAISS<br/>MiniLM-L6-v2]
-      Sparse[BM25]
-      Rerank[Cross-encoder<br/>ms-marco-MiniLM-L-6-v2]
-      Dense --> Rerank
-      Sparse --> Rerank
-    end
-    Rerank -->|top-k chunks + citations| Gen[Groq Llama-3.3-70B]
-    Gen -->|streamed tokens| API
-```
+The React UI uses FastAPI to stream complete claims with inline passage citations.
+Dense and BM25 rankings share one corpus. An optional cross-encoder reranks a
+bounded shortlist, and Groq receives up to six passages by default. Click a
+citation to see the exact indexed excerpt and its arXiv paper link when available.
+The API abstains when it cannot produce a claim with an eligible citation.
 
-Ingestion is a separate offline pipeline:
-
-```
-fetch_arxiv.py  ->  prepare_documents.py  ->  build_vector_db.py  ->  data/faiss_index/
-```
-
-The UI also supports online ingestion via `POST /api/v1/ingest` (PDF upload) and `POST /api/v1/ingest/arxiv` (arXiv query), which add to the existing index.
-
----
-
-## Components
-
-**Retrieval (`backend/app/rag/retriever.py`)**
-Multi-query expansion, hybrid FAISS + BM25 union, cross-encoder rerank with `cross-encoder/ms-marco-MiniLM-L-6-v2`, chunk-level dedup. `MAX_CONTEXT_CHUNKS = 6` is what's actually passed to the LLM.
-
-**Generation (`backend/app/rag/generator.py`)**
-`langchain-groq` `ChatGroq` with `openai/gpt-oss-120b`, temperature 0.0, streamed via FastAPI SSE. The system prompt is deliberately narrow — the model may only cite from the retrieved context.
-
-**Vector store (`backend/app/vector_store/faiss_store.py`)**
-Thin wrapper around LangChain-FAISS. Note: this source package **used to be gitignored by accident** — a bare `vector_store/` pattern in `.gitignore` matched both the intended root-level artifact directory *and* the source package at `backend/app/vector_store/`, so a fresh clone raised `ModuleNotFoundError` on startup. The pattern is now anchored (`/vector_store/`) and this module is committed.
-
-**Evaluation (`evaluation/`)**
-Metrics implemented from definitions (with hand-computed unit tests), an eval-set builder that documents its own limitations, and an ablation harness that reports latency alongside quality. `tests/test_retrieval_metrics.py` covers 33 cases with expected values derived by hand in comments (not by running the code — a metric module is the one place where a silent bug is most dangerous).
-
----
-
-## Tech stack
-
-- **Backend**: FastAPI, LangChain, Groq (`openai/gpt-oss-120b`), FAISS, `rank-bm25`, `sentence-transformers` (cross-encoder reranking).
-- **Embeddings**: `sentence-transformers/all-MiniLM-L6-v2`, 384-dim, cosine similarity via normalised vectors.
-- **Frontend**: React 18, TailwindCSS, `react-markdown` (renders LaTeX and code).
-- **Infra**: Docker Compose for dev.
-- **Config**: `pydantic-settings` (`backend/app/core/config.py`).
-
-Weights are **not** committed. The embedding and reranker models download from HuggingFace on first use (about 90 MB and 90 MB respectively), cached in `~/.cache/huggingface`. A previous commit had ~180 MB of weights checked in, one of which turned out to have a corrupted classifier head — deleting them from the repo also fixed a silent-bad-rerank bug.
-
----
+Administrators can ingest PDFs or arXiv papers through the guarded API. Each
+successful update publishes a matching FAISS and BM25 view. See the
+[architecture and endpoint reference](ARCHITECTURE.md).
 
 ## Run the showcase
 
 1. Copy `.env.example` to `.env` and set `GROQ_API_KEY`.
 2. From the repository root run `docker compose up --build`.
-3. Open `http://localhost:8000` and ask **How do dense search and BM25 complement each other?**
+3. Open `http://localhost:8000` and ask **How do DPR and ColBERT differ in what they store and compare for a passage?**
 
-The first start downloads the embedding and reranking models and indexes the three
-original notes in [demo corpus v1](fixtures/demo-corpus-v1.json). The seeded corpus
-is separate from the arXiv benchmark above. Compose keeps the index and model cache
+The first start downloads the embedding and reranking models and indexes the [showcase corpus](fixtures/research-corpus-v1.json), which includes
+three original notes and curated notes linked to eight arXiv papers. The serving
+benchmark uses that same corpus. Compose keeps the index and model cache
 in named volumes. An existing index takes precedence over the fixture.
 
 ### Stack and host configuration
@@ -121,7 +93,10 @@ the same origin and listens on `PORT` (default `8000`). Configure the host healt
 check on `/api/v1/ready`. `/api/v1/health` is a liveness endpoint. Allow the
 first start time to download model weights. Use one replica for the local
 index. Attach writable storage at `/app/data` if you need to retain ingestion
-across redeploys. The versioned corpus is seeded again on a fresh filesystem.
+across redeploys. The versioned corpus is seeded again on a fresh filesystem. Administrative ingestion
+builds a new FAISS/BM25 generation before committing it. Identical re-ingestion
+is a no-op. Updated documents replace their previous passages. Older generation
+directories are retained on persistent storage for recovery.
 
 | Setting | Where and when to set it |
 | --- | --- |
@@ -145,7 +120,7 @@ Groq usage.
 ### Local development and verification
 
 Use Python 3.11 and Node 22. Install `backend/requirements.txt` in a virtual
-environment, set `GROQ_API_KEY` and `DEMO_CORPUS_PATH=fixtures/demo-corpus-v1.json`
+environment, set `GROQ_API_KEY` and `DEMO_CORPUS_PATH=fixtures/research-corpus-v1.json`
 in the root `.env`. Set `FAISS_INDEX_PATH=data/demo_index` to keep the demo separate from the benchmark, then run `python -m uvicorn backend.app.main:app --reload`
 from the repository root. In `frontend/`, run `npm ci` and `npm start` to use
 the development proxy on port 3000.

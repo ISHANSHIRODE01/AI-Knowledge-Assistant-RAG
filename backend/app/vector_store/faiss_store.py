@@ -1,48 +1,26 @@
-"""
-FAISS vector store wrapper.
-
-Why this file was missing
-------------------------
-`.gitignore` contained a bare `vector_store/` entry, intended to exclude the
-*built index artifacts* at the repository root. Because a bare pattern matches
-at any depth, it also silently excluded this **source package** at
-`backend/app/vector_store/`. The module was imported by `main.py`,
-`pipeline.py`, `retriever.py`, and `query_rag.py`, so a fresh clone of the
-repository raised `ModuleNotFoundError` on startup — the application could not
-run for anyone who cloned it.
-
-The .gitignore entry is now anchored (`/vector_store/`) so it only matches the
-root-level artifact directory.
-
-Responsibilities
-----------------
-Owns the embedding model and the FAISS index, and exposes the narrow surface
-the rest of the app depends on:
-
-    initialize_empty_store()      create an empty index
-    create_from_chunks(chunks)    build an index from LangChain Documents
-    load_index(path)              load a persisted index
-    save_index(path)              persist the current index
-    search(query, k)              similarity search -> list[Document]
-    search_with_scores(query, k)  similarity search -> list[(Document, score)]
-
-`self.vector_store` is the raw LangChain FAISS object, exposed because
-`retriever.py` reaches into `.docstore._dict` to build the BM25 corpus and
-`ingest.py` calls `.add_documents()`.
-"""
+"""FAISS storage with immutable on-disk generations and legacy index reads."""
 
 from __future__ import annotations
 
 import os
+import re
+import shutil
+from collections import defaultdict
+from copy import copy
+from pathlib import Path
+from uuid import uuid4
 from threading import RLock
 from typing import Any, Sequence
 
+from langchain_community.docstore.in_memory import InMemoryDocstore
 from langchain_community.vectorstores import FAISS
+from langchain_community.vectorstores.faiss import dependable_faiss_import
 from langchain_core.documents import Document
 
 from backend.app.core.config import settings
 from backend.app.core.logger import logger
 from backend.app.rag.embeddings import get_embedding_model
+from backend.app.services.citation_service import document_key, passage_id
 
 
 class FAISSIndexStore:
@@ -89,34 +67,85 @@ class FAISSIndexStore:
         self.vector_store = FAISS.from_documents(list(chunks), self.embeddings)
         return self.vector_store
 
-    def load_index(self, path: str | None = None) -> FAISS:
-        """Load a persisted index from disk."""
-        path = path or settings.FAISS_INDEX_PATH
-        if not os.path.exists(os.path.join(path, "index.faiss")):
-            raise FileNotFoundError(f"no FAISS index at {path}")
+    @staticmethod
+    def active_directory(path: str | Path) -> Path:
+        root = Path(path)
+        pointer = root / "CURRENT"
+        if not pointer.exists():
+            return root
+        generation = pointer.read_text(encoding="ascii").strip()
+        if not re.fullmatch(r"[0-9a-f]{32}", generation):
+            raise ValueError("Invalid index generation pointer")
+        return root / "generations" / generation
 
-        # allow_dangerous_deserialization is required by LangChain for the
-        # pickled docstore. Safe here: the index is built by this project's own
-        # scripts, never loaded from an untrusted source.
+    def load_index(self, path: str | None = None) -> FAISS:
+        directory = self.active_directory(path or settings.FAISS_INDEX_PATH)
         self.vector_store = FAISS.load_local(
-            path,
-            self.embeddings,
-            allow_dangerous_deserialization=True,
+            str(directory), self.embeddings, allow_dangerous_deserialization=True
         )
-        n = len(self.vector_store.docstore._dict)
-        logger.info("Loaded FAISS index from %s (%d chunks)", path, n)
+        logger.info("Loaded FAISS index from %s (%d chunks)", directory, self.chunk_count())
         return self.vector_store
 
-    def save_index(self, path: str | None = None) -> str:
-        """Persist the current index to disk."""
-        if self.vector_store is None:
-            raise RuntimeError("save_index called before an index was created")
+    def stage_update(self, chunks: Sequence[Document]) -> tuple[FAISS, int]:
+        """Clone the live index and replace only documents whose passages changed."""
+        incoming = defaultdict(dict)
+        for doc in chunks:
+            incoming[document_key(doc)][passage_id(doc)] = doc
 
-        path = path or settings.FAISS_INDEX_PATH
-        os.makedirs(path, exist_ok=True)
-        self.vector_store.save_local(path)
-        logger.info("Saved FAISS index to %s", path)
-        return path
+        current = self.vector_store
+        existing = defaultdict(dict)
+        if current is not None:
+            for key, doc in current.docstore._dict.items():
+                existing[document_key(doc)][key] = passage_id(doc)
+
+        matches = {
+            key: docs for key, docs in incoming.items()
+            if set(docs) != set(existing[key].values()) or len(docs) != len(existing[key])
+        }
+        if not matches:
+            return current, 0
+
+        additions = [doc for docs in matches.values() for doc in docs.values()]
+        ids = [passage_id(doc) for doc in additions]
+        if current is None:
+            return FAISS.from_documents(additions, self.embeddings, ids=ids), len(ids)
+
+        new_index = copy(current)
+        new_index.index = dependable_faiss_import().clone_index(current.index)
+        new_index.docstore = InMemoryDocstore(current.docstore._dict.copy())
+        new_index.index_to_docstore_id = current.index_to_docstore_id.copy()
+        removed = [index_id for key in matches for index_id in existing[key]]
+        if removed:
+            new_index.delete(removed)
+        new_index.add_documents(additions, ids=ids)
+        return new_index, len(ids)
+
+    def save_index(self, path: str | None = None, *, index: FAISS | None = None) -> str:
+        """Publish both FAISS files by replacing a single generation pointer."""
+        index = index if index is not None else self.vector_store
+        if index is None:
+            raise RuntimeError("save_index called before an index was created")
+        root = Path(path or settings.FAISS_INDEX_PATH)
+        generation = uuid4().hex
+        directory = root / "generations" / generation
+        directory.mkdir(parents=True)
+        pending_pointer = root / f".CURRENT-{generation}"
+        try:
+            index.save_local(str(directory))
+            for filename in ("index.faiss", "index.pkl"):
+                with (directory / filename).open("r+b") as file:
+                    os.fsync(file.fileno())
+            with pending_pointer.open("w", encoding="ascii") as file:
+                file.write(generation + "\n")
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(pending_pointer, root / "CURRENT")
+        except Exception:
+            pending_pointer.unlink(missing_ok=True)
+            shutil.rmtree(directory, ignore_errors=True)
+            raise
+        logger.info("Published FAISS generation %s", generation)
+        return str(root)
 
     # --- retrieval --------------------------------------------------------
 

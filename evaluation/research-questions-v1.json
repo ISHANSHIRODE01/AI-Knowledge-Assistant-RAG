@@ -1,0 +1,426 @@
+[
+  {
+    "id": "terminology-01",
+    "slice": "terminology",
+    "question": "What is late interaction in ColBERT?",
+    "supporting_passages": [
+      "colbert-method"
+    ],
+    "reference": "Independent token encodings interact at scoring time."
+  },
+  {
+    "id": "terminology-02",
+    "slice": "terminology",
+    "question": "What does non-parametric memory mean in the RAG paper?",
+    "supporting_passages": [
+      "rag-method"
+    ],
+    "reference": "External dense Wikipedia index."
+  },
+  {
+    "id": "terminology-03",
+    "slice": "terminology",
+    "question": "What is a dual encoder in DPR?",
+    "supporting_passages": [
+      "dpr-method"
+    ],
+    "reference": "Separate encoders produce question and passage vectors."
+  },
+  {
+    "id": "terminology-04",
+    "slice": "terminology",
+    "question": "What does bidirectional mean for BERT pretraining?",
+    "supporting_passages": [
+      "bert-method"
+    ],
+    "reference": "Uses left and right context together."
+  },
+  {
+    "id": "terminology-05",
+    "slice": "terminology",
+    "question": "What does text-to-text mean in T5?",
+    "supporting_passages": [
+      "t5-method"
+    ],
+    "reference": "Task inputs and targets are strings."
+  },
+  {
+    "id": "terminology-06",
+    "slice": "terminology",
+    "question": "What is C4 in the T5 study?",
+    "supporting_passages": [
+      "t5-result"
+    ],
+    "reference": "Colossal Clean Crawled Corpus, used for pretraining."
+  },
+  {
+    "id": "terminology-07",
+    "slice": "terminology",
+    "question": "What does zero-shot retrieval mean in the context of BEIR?",
+    "supporting_passages": [
+      "beir-method"
+    ],
+    "reference": "Evaluate across domains/tasks without adapting to each benchmark."
+  },
+  {
+    "id": "terminology-08",
+    "slice": "terminology",
+    "question": "What does HumanEval measure in the Codex study?",
+    "supporting_passages": [
+      "codex-method"
+    ],
+    "reference": "Functional correctness of generated Python programs from docstrings."
+  },
+  {
+    "id": "terminology-09",
+    "slice": "terminology",
+    "question": "What is sequence-level RAG in the original RAG paper?",
+    "supporting_passages": [
+      "rag-result"
+    ],
+    "reference": "Uses the same retrieved passages across the answer."
+  },
+  {
+    "id": "terminology-10",
+    "slice": "terminology",
+    "question": "Which mechanisms did the original Transformer remove?",
+    "supporting_passages": [
+      "transformer-method"
+    ],
+    "reference": "Recurrence and convolution."
+  },
+  {
+    "id": "terminology-11",
+    "slice": "terminology",
+    "question": "What does a BERT task-specific output layer enable?",
+    "supporting_passages": [
+      "bert-result"
+    ],
+    "reference": "Adapt pretrained BERT by fine-tuning for a target task."
+  },
+  {
+    "id": "terminology-12",
+    "slice": "terminology",
+    "question": "What does token-level RAG change during generation?",
+    "supporting_passages": [
+      "rag-result"
+    ],
+    "reference": "May use different passages per token."
+  },
+  {
+    "id": "paraphrase-01",
+    "slice": "paraphrase",
+    "question": "Which translation model lets positions interact without processing them recurrently, and how?",
+    "supporting_passages": [
+      "transformer-method"
+    ],
+    "reference": "Transformer uses self-attention without recurrence."
+  },
+  {
+    "id": "paraphrase-02",
+    "slice": "paraphrase",
+    "question": "What score did the attention-only model report when translating English to German on WMT 2014?",
+    "supporting_passages": [
+      "transformer-result"
+    ],
+    "reference": "28.4 BLEU."
+  },
+  {
+    "id": "paraphrase-03",
+    "slice": "paraphrase",
+    "question": "Which encoder learns from words on both sides without supervised training labels?",
+    "supporting_passages": [
+      "bert-method"
+    ],
+    "reference": "BERT conditions on both left and right using unlabeled text."
+  },
+  {
+    "id": "paraphrase-04",
+    "slice": "paraphrase",
+    "question": "How does the unified transfer-learning model make labels and summaries fit one interface?",
+    "supporting_passages": [
+      "t5-method"
+    ],
+    "reference": "It represents both as text outputs."
+  },
+  {
+    "id": "paraphrase-05",
+    "slice": "paraphrase",
+    "question": "Which study introduced a cleaned web-text collection, and what was it for?",
+    "supporting_passages": [
+      "t5-result"
+    ],
+    "reference": "T5 introduced C4 for pretraining."
+  },
+  {
+    "id": "paraphrase-06",
+    "slice": "paraphrase",
+    "question": "How large was the dense retriever's top-20 gain over the Lucene keyword baseline?",
+    "supporting_passages": [
+      "dpr-result"
+    ],
+    "reference": "9 to 19 percentage points on most evaluated QA datasets."
+  },
+  {
+    "id": "paraphrase-07",
+    "slice": "paraphrase",
+    "question": "How can the retrieval-augmented generator use information outside its trained weights?",
+    "supporting_passages": [
+      "rag-method"
+    ],
+    "reference": "Retrieve from a dense index of Wikipedia."
+  },
+  {
+    "id": "paraphrase-08",
+    "slice": "paraphrase",
+    "question": "Which retrieval design prepares document vectors ahead of time so a live query can reuse them?",
+    "supporting_passages": [
+      "colbert-result"
+    ],
+    "reference": "ColBERT independently precomputes document representations."
+  },
+  {
+    "id": "paraphrase-09",
+    "slice": "paraphrase",
+    "question": "How many datasets and systems were compared in the original broad retrieval evaluation?",
+    "supporting_passages": [
+      "beir-method"
+    ],
+    "reference": "18 datasets and 10 systems."
+  },
+  {
+    "id": "paraphrase-10",
+    "slice": "paraphrase",
+    "question": "Which methods led average BEIR results, and what did that cost?",
+    "supporting_passages": [
+      "beir-result"
+    ],
+    "reference": "Reranking and late interaction, at higher computation cost."
+  },
+  {
+    "id": "paraphrase-11",
+    "slice": "paraphrase",
+    "question": "How did allowing many candidate programs change the Codex completion result?",
+    "supporting_passages": [
+      "codex-result"
+    ],
+    "reference": "It moved from 28.8 percent with one sample to 70.2 percent with 100."
+  },
+  {
+    "id": "paraphrase-12",
+    "slice": "paraphrase",
+    "question": "What is the test called that checks whether code generated from docstrings actually works?",
+    "supporting_passages": [
+      "codex-method"
+    ],
+    "reference": "HumanEval."
+  },
+  {
+    "id": "comparison-01",
+    "slice": "comparison",
+    "question": "How do DPR and ColBERT differ in what they store and compare for a passage?",
+    "supporting_passages": [
+      "dpr-method",
+      "colbert-method"
+    ],
+    "reference": "DPR uses one dense vector per passage; ColBERT uses token vectors and late interaction."
+  },
+  {
+    "id": "comparison-02",
+    "slice": "comparison",
+    "question": "Compare how the original RAG paper and DPR use dense retrieval.",
+    "supporting_passages": [
+      "rag-method",
+      "dpr-method"
+    ],
+    "reference": "DPR retrieves candidate passages for QA; RAG supplies retrieved Wikipedia passages to a generator."
+  },
+  {
+    "id": "comparison-03",
+    "slice": "comparison",
+    "question": "How does adapting BERT differ from the unified T5 task interface?",
+    "supporting_passages": [
+      "bert-result",
+      "t5-method"
+    ],
+    "reference": "BERT fine-tunes with task-specific outputs; T5 uses strings as inputs and targets."
+  },
+  {
+    "id": "comparison-04",
+    "slice": "comparison",
+    "question": "Contrast what the original Transformer and BERT papers emphasize in their model designs.",
+    "supporting_passages": [
+      "transformer-method",
+      "bert-method"
+    ],
+    "reference": "Transformer replaces recurrence and convolution with attention; BERT emphasizes jointly using both directional contexts in pretraining."
+  },
+  {
+    "id": "comparison-05",
+    "slice": "comparison",
+    "question": "What do DPR and BEIR each say about BM25 in their respective experiments?",
+    "supporting_passages": [
+      "dpr-result",
+      "beir-result"
+    ],
+    "reference": "DPR beat BM25 on its open-domain QA retrieval benchmarks; BEIR found BM25 a strong zero-shot baseline."
+  },
+  {
+    "id": "comparison-06",
+    "slice": "comparison",
+    "question": "How do BEIR and HumanEval differ in what they measure?",
+    "supporting_passages": [
+      "beir-method",
+      "codex-method"
+    ],
+    "reference": "BEIR measures retrieval generalization; HumanEval measures functional correctness of generated code."
+  },
+  {
+    "id": "comparison-07",
+    "slice": "comparison",
+    "question": "Compare ColBERT's offline work with where RAG stores its external knowledge.",
+    "supporting_passages": [
+      "colbert-result",
+      "rag-method"
+    ],
+    "reference": "ColBERT precomputes document representations; RAG stores Wikipedia in a dense external index."
+  },
+  {
+    "id": "comparison-08",
+    "slice": "comparison",
+    "question": "How does C4 serve T5 differently from the Wikipedia index in the RAG paper?",
+    "supporting_passages": [
+      "t5-result",
+      "rag-method"
+    ],
+    "reference": "C4 is pretraining text; the Wikipedia index supplies external passages during generation."
+  },
+  {
+    "id": "unanswerable-01",
+    "slice": "unanswerable",
+    "question": "What exact per-GPU wattage did the original Transformer report?",
+    "supporting_passages": [],
+    "reference": "The corpus does not state energy use."
+  },
+  {
+    "id": "unanswerable-02",
+    "slice": "unanswerable",
+    "question": "Which license did the authors choose for the BERT training corpus?",
+    "supporting_passages": [],
+    "reference": "The corpus does not give a corpus license."
+  },
+  {
+    "id": "unanswerable-03",
+    "slice": "unanswerable",
+    "question": "What exact number of gigabytes did C4 occupy after cleaning?",
+    "supporting_passages": [],
+    "reference": "The corpus names C4 but omits its size."
+  },
+  {
+    "id": "unanswerable-04",
+    "slice": "unanswerable",
+    "question": "What was the DPR team's top-100 recall on Natural Questions to two decimal places?",
+    "supporting_passages": [],
+    "reference": "The corpus gives a top-20 range across datasets but no such result."
+  },
+  {
+    "id": "unanswerable-05",
+    "slice": "unanswerable",
+    "question": "What exact random seed was used for the RAG paper's token-level experiments?",
+    "supporting_passages": [],
+    "reference": "No seeds are provided."
+  },
+  {
+    "id": "unanswerable-06",
+    "slice": "unanswerable",
+    "question": "How many token vectors did ColBERT store for its median indexed document?",
+    "supporting_passages": [],
+    "reference": "No median token counts are provided."
+  },
+  {
+    "id": "unanswerable-07",
+    "slice": "unanswerable",
+    "question": "Which BEIR dataset yielded the largest ranker improvement, and by what margin?",
+    "supporting_passages": [],
+    "reference": "The corpus provides average findings but no per-dataset results."
+  },
+  {
+    "id": "unanswerable-08",
+    "slice": "unanswerable",
+    "question": "Which HumanEval problem had the highest pass rate at 100 samples?",
+    "supporting_passages": [],
+    "reference": "The corpus provides aggregate scores but no problem-level data."
+  },
+  {
+    "id": "title-transformer",
+    "slice": "exact_title",
+    "question": "Attention Is All You Need",
+    "supporting_passages": [
+      "transformer-method",
+      "transformer-result"
+    ]
+  },
+  {
+    "id": "title-bert",
+    "slice": "exact_title",
+    "question": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+    "supporting_passages": [
+      "bert-method",
+      "bert-result"
+    ]
+  },
+  {
+    "id": "title-t5",
+    "slice": "exact_title",
+    "question": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+    "supporting_passages": [
+      "t5-method",
+      "t5-result"
+    ]
+  },
+  {
+    "id": "title-dpr",
+    "slice": "exact_title",
+    "question": "Dense Passage Retrieval for Open-Domain Question Answering",
+    "supporting_passages": [
+      "dpr-method",
+      "dpr-result"
+    ]
+  },
+  {
+    "id": "title-rag",
+    "slice": "exact_title",
+    "question": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+    "supporting_passages": [
+      "rag-method",
+      "rag-result"
+    ]
+  },
+  {
+    "id": "title-colbert",
+    "slice": "exact_title",
+    "question": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT",
+    "supporting_passages": [
+      "colbert-method",
+      "colbert-result"
+    ]
+  },
+  {
+    "id": "title-beir",
+    "slice": "exact_title",
+    "question": "BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models",
+    "supporting_passages": [
+      "beir-method",
+      "beir-result"
+    ]
+  },
+  {
+    "id": "title-codex",
+    "slice": "exact_title",
+    "question": "Evaluating Large Language Models Trained on Code",
+    "supporting_passages": [
+      "codex-method",
+      "codex-result"
+    ]
+  }
+]

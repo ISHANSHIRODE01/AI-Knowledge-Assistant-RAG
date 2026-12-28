@@ -20,16 +20,26 @@ flowchart LR
 
 - On startup, the service loads a local FAISS index or builds one from the
   configured demo fixture. Without either, it waits for administrative ingestion.
-- The embedding model runs locally on CPU. FAISS stores vectors and metadata
-  on disk. BM25 builds its in-memory index from the same document collection.
-- Ingestion splits PDFs or arXiv documents into chunks, adds them to FAISS,
-  refreshes BM25, and saves the index. Keep persisted indexes in trusted storage.
-- For a question, the service expands search queries, merges dense and lexical
-  candidates, reranks them when the cross-encoder is available, and supplies
-  the selected passages to the Groq model. The UI sends recent conversation
-  history with each request.
-- Source metadata and excerpts come from the selected passages. The benchmark
-  measures retrieval independently of answer generation.
+- Dense search uses local MiniLM embeddings and FAISS. BM25 uses the same
+  passage collection. Hybrid mode fuses both rankings, and reranked mode
+  applies a cross-encoder to a bounded shortlist. The standalone Docker image
+  defaults to hybrid for the Render Free instance.
+- Ingestion stages a replacement FAISS index and its matching BM25 index while
+  holding a single writer lock. Both FAISS files go into an immutable generation
+  directory. An atomic `CURRENT` pointer replacement commits that generation
+  before the in-memory pair becomes visible. Startup rebuilds BM25 from the
+  committed FAISS document store. Legacy index directories remain readable.
+- An ingested document is identified by its arXiv ID or PDF content hash.
+  Chunks have stable passage IDs derived from document identity, arXiv version,
+  page, and text. Re-ingesting unchanged passages reuses the current generation.
+- Groq receives the question and labeled context excerpts. Each accepted claim
+  ends in one or more valid IDs from that context. The API streams complete
+  citation-checked claims and returns only the cited passages. The client makes
+  the markers clickable and opens the exact indexed excerpt beside its paper
+  link, when one is available. The API returns an explicit abstention when no
+  supported-format claim is emitted.
+- The format check enforces that citations resolve to the provided context.
+  Citation entailment is evaluated separately against labeled evidence.
 
 ## API
 

@@ -1,0 +1,189 @@
+[
+  {
+    "id": "demo-rag",
+    "text": "Retrieval-augmented generation separates evidence retrieval from answer generation. The retriever finds relevant passages in an indexed corpus. The generator receives those passages with the user's question and can use them to ground its answer.",
+    "metadata": {
+      "title": "Demo notes: Retrieval-augmented generation",
+      "source": "Demo corpus v1",
+      "evidence_type": "showcase note"
+    }
+  },
+  {
+    "id": "demo-hybrid",
+    "text": "Dense retrieval compares vector representations to find semantic matches. BM25 ranks documents using lexical signals, including term frequency and document length. A hybrid system combines the two candidate lists so paraphrases and exact terminology can both be found.",
+    "metadata": {
+      "title": "Demo notes: Dense and lexical search",
+      "source": "Demo corpus v1",
+      "evidence_type": "showcase note"
+    }
+  },
+  {
+    "id": "demo-reranking",
+    "text": "A cross-encoder reranker reads each candidate passage together with the original query and assigns a relevance score. Reranking can improve result order, but it adds inference latency. Limiting reranking to a shortlist reduces that cost.",
+    "metadata": {
+      "title": "Demo notes: Reranking and latency",
+      "source": "Demo corpus v1",
+      "evidence_type": "showcase note"
+    }
+  },
+  {
+    "id": "transformer-method",
+    "text": "Attention Is All You Need\n\nThe original Transformer uses attention in an encoder-decoder architecture for sequence transduction. It does away with recurrent and convolutional layers. Self-attention allows sequence positions to interact without recurrent processing.",
+    "metadata": {
+      "title": "Attention Is All You Need",
+      "source": "arxiv:1706.03762v7",
+      "benchmark_passage": "transformer-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "transformer-result",
+    "text": "Attention Is All You Need\n\nThe Transformer reported 28.4 BLEU on the WMT 2014 English-to-German translation task and improved over the previous best result by more than two BLEU points.",
+    "metadata": {
+      "title": "Attention Is All You Need",
+      "source": "arxiv:1706.03762v7",
+      "benchmark_passage": "transformer-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "bert-method",
+    "text": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding\n\nBERT pretrains a bidirectional representation from unlabeled text. Its encoder incorporates context to the left and right of a token jointly at every layer.",
+    "metadata": {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "source": "arxiv:1810.04805v2",
+      "benchmark_passage": "bert-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "bert-result",
+    "text": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding\n\nFine-tuning adds a small task-specific output layer to pretrained BERT. The paper evaluates uses including question answering and natural language inference.",
+    "metadata": {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "source": "arxiv:1810.04805v2",
+      "benchmark_passage": "bert-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "t5-method",
+    "text": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer\n\nThe T5 study frames each NLP task as text-to-text. Both inputs and targets are strings, so tasks such as summarization, classification and question answering can share one interface.",
+    "metadata": {
+      "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+      "source": "arxiv:1910.10683v4",
+      "benchmark_passage": "t5-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "t5-result",
+    "text": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer\n\nThe T5 study compared transfer-learning methods and introduced the Colossal Clean Crawled Corpus, abbreviated C4, as a source of pretraining text.",
+    "metadata": {
+      "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+      "source": "arxiv:1910.10683v4",
+      "benchmark_passage": "t5-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "dpr-method",
+    "text": "Dense Passage Retrieval for Open-Domain Question Answering\n\nDPR learns question and passage embeddings with separate encoders. It retrieves passages with a single dense vector representation per passage rather than relying on exact word overlap.",
+    "metadata": {
+      "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+      "source": "arxiv:2004.04906v3",
+      "benchmark_passage": "dpr-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "dpr-result",
+    "text": "Dense Passage Retrieval for Open-Domain Question Answering\n\nIn the DPR experiments, the dense retriever gained 9 to 19 percentage points over a strong Lucene BM25 baseline on top-20 passage retrieval accuracy across most evaluated open-domain QA datasets.",
+    "metadata": {
+      "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+      "source": "arxiv:2004.04906v3",
+      "benchmark_passage": "dpr-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "rag-method",
+    "text": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks\n\nThe RAG paper pairs a pretrained sequence-to-sequence generator with a searchable dense index of Wikipedia. Model weights provide parametric memory, while the Wikipedia passages provide external, non-parametric memory.",
+    "metadata": {
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "source": "arxiv:2005.11401v4",
+      "benchmark_passage": "rag-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "rag-result",
+    "text": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks\n\nThe RAG paper evaluates a sequence-level formulation that uses the same passages throughout an answer and a token-level formulation that can change the passages used from token to token.",
+    "metadata": {
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "source": "arxiv:2005.11401v4",
+      "benchmark_passage": "rag-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "colbert-method",
+    "text": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT\n\nColBERT encodes queries and passages independently into contextualized token vectors. Its late interaction scores fine-grained token similarities after encoding rather than using a single vector per passage.",
+    "metadata": {
+      "title": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT",
+      "source": "arxiv:2004.12832v2",
+      "benchmark_passage": "colbert-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "colbert-result",
+    "text": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT\n\nColBERT can compute document representations offline and reuse them for queries, reducing the work compared with running a BERT model on each query and document together.",
+    "metadata": {
+      "title": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT",
+      "source": "arxiv:2004.12832v2",
+      "benchmark_passage": "colbert-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "beir-method",
+    "text": "BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models\n\nBEIR was introduced to measure zero-shot information retrieval across different domains and tasks. Its original study compares ten retrieval systems across eighteen public datasets.",
+    "metadata": {
+      "title": "BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models",
+      "source": "arxiv:2104.08663v4",
+      "benchmark_passage": "beir-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "beir-result",
+    "text": "BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models\n\nOn BEIR, BM25 was a strong baseline. Late-interaction and reranking approaches led average zero-shot results in the study, with higher computation costs.",
+    "metadata": {
+      "title": "BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval Models",
+      "source": "arxiv:2104.08663v4",
+      "benchmark_passage": "beir-result",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "codex-method",
+    "text": "Evaluating Large Language Models Trained on Code\n\nHumanEval evaluates whether Python programs synthesized from docstrings meet functional requirements. The Codex paper introduced the benchmark while studying a model trained on publicly available code.",
+    "metadata": {
+      "title": "Evaluating Large Language Models Trained on Code",
+      "source": "arxiv:2107.03374v2",
+      "benchmark_passage": "codex-method",
+      "evidence_type": "curated paper note"
+    }
+  },
+  {
+    "id": "codex-result",
+    "text": "Evaluating Large Language Models Trained on Code\n\nThe Codex paper reports 28.8 percent solved on HumanEval with one sample and 70.2 percent solved when allowing 100 samples per problem.",
+    "metadata": {
+      "title": "Evaluating Large Language Models Trained on Code",
+      "source": "arxiv:2107.03374v2",
+      "benchmark_passage": "codex-result",
+      "evidence_type": "curated paper note"
+    }
+  }
+]

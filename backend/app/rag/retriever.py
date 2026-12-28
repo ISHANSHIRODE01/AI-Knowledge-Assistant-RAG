@@ -1,174 +1,98 @@
-import os
-from typing import List
+import re
+from collections import Counter
+from math import log1p
+from pathlib import Path
+from typing import Literal
+
 from langchain_core.documents import Document
-from backend.app.vector_store.faiss_store import FAISSIndexStore
+from rank_bm25 import BM25Okapi
+
 from backend.app.core.config import settings
 from backend.app.core.logger import logger
-from rank_bm25 import BM25Okapi
+from backend.app.services.citation_service import passage_id
+from backend.app.vector_store.faiss_store import FAISSIndexStore
+
+Mode = Literal["dense", "hybrid", "reranked"]
+
+
+def tokens(text: str) -> list[str]:
+    return re.findall(r"[\w]+", text.casefold())
 
 
 class DocumentRetriever:
-    """
-    Production Retrieval Engine
-
-    Features
-    - Multi Query Retrieval
-    - Hybrid Search (FAISS + BM25)
-    - Cross Encoder Re-ranking
-    - Paper-level Deduplication
-    """
-
-    def __init__(self, store: FAISSIndexStore, llm=None):
-
+    def __init__(self, store: FAISSIndexStore):
         self.store = store
-        self.llm = llm
-
-        self.bm25 = None
-        self.corpus_docs = []
-
         self.cross_encoder = self._load_cross_encoder() if settings.ENABLE_RERANKER else None
-        self._initialize_bm25()
+        self.bm25, self.corpus_docs = self.build_sparse(store.vector_store)
 
     def _load_cross_encoder(self):
-        logger.info("Loading Cross Encoder Reranker")
-
-        model_name = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-        local_path = os.path.join(os.getcwd(), settings.LOCAL_RERANKER_MODEL)
-        if os.path.exists(local_path):
-            model_name = local_path
-
+        local_path = Path(settings.LOCAL_RERANKER_MODEL)
+        model_name = str(local_path) if local_path.exists() else "cross-encoder/ms-marco-MiniLM-L-6-v2"
         try:
             from sentence_transformers import CrossEncoder
 
-            return CrossEncoder(
-                model_name,
-                max_length=512
-            )
-        except Exception as e:
-            logger.warning(f"Cross Encoder unavailable: {e}")
+            return CrossEncoder(model_name, max_length=512)
+        except Exception as exc:
+            logger.warning("Cross Encoder unavailable: %s", type(exc).__name__)
             return None
 
-    def _initialize_bm25(self):
-        self.bm25 = None
-        self.corpus_docs = []
+    @staticmethod
+    def build_sparse(index):
+        docs = list(index.docstore._dict.values()) if index is not None else []
+        if not docs:
+            return None, docs
+        bm25 = BM25Okapi([tokens(doc.page_content) for doc in docs])
+        counts = Counter(term for frequencies in bm25.doc_freqs for term in frequencies)
+        bm25.idf = {term: log1p((len(docs) - count + 0.5) / (count + 0.5))
+                    for term, count in counts.items()}
+        return bm25, docs
 
-        if not self.store.vector_store:
-            return
+    def publish(self, chunks) -> int:
+        """Prepare both indexes and persist the generation before exposing either."""
+        with self.store.lock:
+            index, changed = self.store.stage_update(chunks)
+            if not changed:
+                return 0
+            sparse, docs = self.build_sparse(index)
+            self.store.save_index(index=index)
+            self.store.vector_store = index
+            self.bm25, self.corpus_docs = sparse, docs
+            return changed
 
-        self.corpus_docs = list(self.store.vector_store.docstore._dict.values())
+    def lexical_search(self, query: str, k: int) -> list[Document]:
+        with self.store.lock:
+            if self.bm25 is None:
+                return []
+            scores = self.bm25.get_scores(tokens(query))
+            order = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+            return [self.corpus_docs[i] for i in order[:k] if scores[i] > 0]
 
-        if not self.corpus_docs:
-            return
+    def retrieve(self, query: str, *, mode: Mode | None = None, k: int | None = None) -> list[Document]:
+        mode = mode or ("reranked" if self.cross_encoder is not None else "hybrid")
+        limit = k or settings.MAX_CONTEXT_CHUNKS
+        if mode == "reranked" and self.cross_encoder is None:
+            raise RuntimeError("Reranked retrieval requires a loaded cross-encoder")
+        with self.store.lock:
+            dense = [doc for doc, _ in self.store.search_with_scores(query, k=settings.TOP_K_RETRIEVAL)]
+            if mode == "dense":
+                return list({passage_id(doc): doc for doc in dense}.values())[:limit]
+            sparse = self.lexical_search(query, settings.TOP_K_RETRIEVAL)
 
-        logger.info(f"Building BM25 index for {len(self.corpus_docs)} chunks")
+        candidates = {}
+        scores = {}
+        for ranking in (dense, sparse):
+            seen = set()
+            for rank, doc in enumerate(ranking, start=1):
+                identifier = passage_id(doc)
+                if identifier in seen:
+                    continue
+                seen.add(identifier)
+                candidates[identifier] = doc
+                scores[identifier] = scores.get(identifier, 0.0) + 1 / (60 + rank)
 
-        tokenized = [
-            doc.page_content.lower().split()
-            for doc in self.corpus_docs
-        ]
-
-        self.bm25 = BM25Okapi(tokenized)
-
-    def _deduplicate(self, docs: List[Document]) -> List[Document]:
-        """Chunk-level deduplication to allow multiple parts of the same paper."""
-        seen_chunks = set()
-        unique = []
-
-        for doc in docs:
-            title = doc.metadata.get("title", "unknown")
-            snippet = doc.page_content[:100].strip().lower()
-            chunk_key = (title, snippet)
-
-            if chunk_key not in seen_chunks:
-                seen_chunks.add(chunk_key)
-                unique.append(doc)
-
-        return unique
-
-    def _generate_search_queries(self, query: str):
-
-        if not self.llm:
-            return [query]
-
-        prompt = f"""
-Generate 3 alternative search queries for the following research question.
-
-Question:
-{query}
-
-Return each query on a new line.
-"""
-
-        try:
-
-            response = self.llm.invoke(prompt)
-
-            queries = [
-                q.strip("- ").strip()
-                for q in response.content.split("\n")
-                if q.strip()
-            ]
-
-            queries.insert(0, query)
-
-            return queries[:4]
-
-        except Exception:
-            return [query]
-
-    def retrieve(self, query: str) -> List[Document]:
-        # 6. Improved Query Expansion
-        expanded_query = f"{query} definition explanation concept research overview"
-        
-        # Use existing LLM queries if available, otherwise use basic expansion
-        llm_queries = self._generate_search_queries(query)
-        queries = list(set([query, expanded_query] + llm_queries))
-
-        all_docs = []
-        seen_content = set()
-
-        for q in queries:
-            # 1. Increased Retrieval Depth (k=40)
-            dense_results = self.store.search_with_scores(q, k=settings.TOP_K_RETRIEVAL)
-            dense_docs = [doc for doc, _ in dense_results]
-
-            sparse_docs = []
-            if self.bm25:
-                tokens = q.lower().split()
-                scores = self.bm25.get_scores(tokens)
-                top_ids = sorted(
-                    range(len(scores)),
-                    key=lambda i: scores[i],
-                    reverse=True
-                )[:settings.TOP_K_RETRIEVAL]
-
-                sparse_docs = [
-                    self.corpus_docs[i]
-                    for i in top_ids
-                    if scores[i] > 0
-                ]
-
-            for doc in dense_docs + sparse_docs:
-                if doc.page_content not in seen_content:
-                    seen_content.add(doc.page_content)
-                    all_docs.append(doc)
-
-        if not all_docs:
-            return []
-
-        # 8. Cross-Encoder Reranking (Top N Chunks)
-        if self.cross_encoder:
-            pairs = [[query, d.page_content] for d in all_docs]
-            scores = self.cross_encoder.predict(pairs)
-            ranked = sorted(
-                zip(all_docs, scores),
-                key=lambda x: x[1],
-                reverse=True
-            )
-            all_docs = [d for d, _ in ranked]
-
-        # 2. Chunk-level deduplication (replaces paper-level)
-        unique_docs = self._deduplicate(all_docs)
-
-        # 3. Increased Context Size (MAX_CONTEXT_CHUNKS=6)
-        return unique_docs[: settings.MAX_CONTEXT_CHUNKS]
+        ranked = [candidates[key] for key in sorted(scores, key=scores.get, reverse=True)]
+        if mode == "reranked" and ranked:
+            shortlist = ranked[:max(limit, settings.RERANK_CANDIDATES)]
+            scores = self.cross_encoder.predict([[query, doc.page_content] for doc in shortlist])
+            ranked = [doc for doc, _ in sorted(zip(shortlist, scores), key=lambda pair: pair[1], reverse=True)]
+        return ranked[:limit]

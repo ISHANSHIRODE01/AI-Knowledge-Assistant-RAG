@@ -9,12 +9,16 @@ class LLMGenerator:
     def __init__(self, provider: str = "groq"):
         self.provider = provider
         logger.info("Initializing Groq model %s", settings.GROQ_MODEL)
+        model_options = {}
+        if settings.GROQ_MODEL in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}:
+            model_options = {"reasoning_effort": "low", "model_kwargs": {"include_reasoning": False}}
         self.llm = ChatGroq(
             model_name=settings.GROQ_MODEL,
             temperature=0.0,
             timeout=30,
             groq_api_key=settings.GROQ_API_KEY,
-            max_tokens=1024,
+            max_tokens=512,
+            **model_options,
         )
 
     def _build_messages(self, question: str, context: str, history=None):
@@ -35,60 +39,18 @@ class LLMGenerator:
         messages.append(HumanMessage(content=prompt))
         return messages
 
-    def _clean_response(self, text: str) -> str:
-        """Surgical cleaning of the LLM response to ensure zero repetition."""
-        if not text:
-            return ""
-        # Apply ultra-aggressive cleaning
-        return TextCleaner.remove_repeated_phrases(text)
-
-    def expand_query(self, question: str, history=None) -> str:
-        instructions = (
-            "Rewrite the user's latest query into a standalone search query. "
-            "Incorporate context from the conversation history if necessary. "
-            "Output only the expanded query text."
-        )
-        messages = [SystemMessage(content=instructions)]
-        if history:
-            for msg in history:
-                if msg.role == 'user':
-                    messages.append(HumanMessage(content=msg.content))
-                elif msg.role == 'assistant':
-                    messages.append(AIMessage(content=msg.content))
-        messages.append(HumanMessage(content=f"Rewrite: '{question}'"))
-        response = self.llm.invoke(messages)
-        return response.content.strip()
-
     def generate_response(self, question: str, context: str, history=None):
-        messages = self._build_messages(question, context, history)
         try:
-            response = self.llm.invoke(messages)
-            return self._clean_response(response.content)
-        except Exception as e:
-            logger.error(f"Groq API Error: {e}")
-            raise RuntimeError("Answer generation failed") from e
+            return self.llm.invoke(self._build_messages(question, context, history)).content
+        except Exception as exc:
+            logger.warning("Groq generation failed: %s", type(exc).__name__)
+            raise RuntimeError("Answer generation failed") from exc
 
     async def generate_response_stream(self, question: str, context: str, history=None):
-        messages = self._build_messages(question, context, history)
         try:
-            full_content = ""
-            async for chunk in self.llm.astream(messages):
+            async for chunk in self.llm.astream(self._build_messages(question, context, history)):
                 if chunk.content:
-                    # In Groq, chunk.content is the delta
-                    # We send it, but we also check if the ACCUMULATED content is starting to repeat
-                    full_content += chunk.content
-                    
-                    # If the most recent 15 characters are already in the previous content, 
-                    # we might have a loop. We'll let the frontend handle the visual stream,
-                    # but we clean the chunk if it's a direct doubling.
-                    
-                    delta = chunk.content
-                    # Very simple local dedup: if delta is "that" and last word was "that", skip.
-                    if delta.strip().lower() in full_content[:-len(delta)].strip().lower().split()[-1:]:
-                        continue
-                        
-                    yield delta
-                    
-        except Exception as e:
-            logger.error(f"Groq Invocation Error: {e}")
-            yield "\nAnswer generation failed. Please try again."
+                    yield chunk.content
+        except Exception as exc:
+            logger.warning("Groq streaming failed: %s", type(exc).__name__)
+            raise RuntimeError("Answer generation failed") from exc

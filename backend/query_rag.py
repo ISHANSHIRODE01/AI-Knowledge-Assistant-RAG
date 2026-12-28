@@ -33,23 +33,14 @@ def run_hybrid_query(user_query: str):
         pipeline = RAGPipeline(store)
         
         print(f"[*] Executing Hybrid Search (BM25 Keyword + FAISS Dense Semantic)...")
-        # We'll use the prepare_context to show what's being retrieved as requested by user
-        context, citations = pipeline._prepare_context(user_query)
-        
-        if not context:
-            print("[-] No relevant context found.")
-            return
-
-        print("\n========= RETRIEVED CONTEXT SOURCES =========")
-        for citation in citations:
-            print(f"- {citation['title']} (Source: {citation['source']})")
-
         # 3. Generate Answer
         print(f"\n[*] Sending context and query to Groq (Model: {settings.GROQ_MODEL})...")
         result = pipeline.answer_question(user_query)
         
         print("\n========= AI ANSWER =========")
         print(result["answer"])
+        for citation in result["citations"]:
+            print(f"[{citation['id']}] {citation['title']}: {citation['snippet']}")
         print("==================================================\n")
 
     except Exception as e:

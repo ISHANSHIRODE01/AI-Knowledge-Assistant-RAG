@@ -16,88 +16,37 @@ export const fetchDocuments = async () => {
     return response.data;
 };
 
-export const streamAPI = async (question, history = [], onChunk, onCitations, onFinal) => {
+export const streamAPI = async (question, history, onChunk, onFinal) => {
+    const response = await fetch(`${API_BASE_URL}/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, history }),
+    });
+    if (!response.ok || !response.body) throw new Error(`Query failed (HTTP ${response.status}).`);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
     try {
-        const response = await fetch(`${API_BASE_URL}/stream`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ 
-                "question": question, 
-                "session_id": "session-123", 
-                "history": history 
-            })
-        });
-
-        if (!response.ok) throw new Error(`Query failed (HTTP ${response.status}).`);
-        if (!response.body) throw new Error("ReadableStream not supported in this browser.");
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let done = false;
-        let buffer = '';
-
-        while (!done) {
-            const { value, done: readerDone } = await reader.read();
-            done = readerDone;
-            if (value) {
-                buffer += decoder.decode(value, { stream: true });
-                const events = buffer.split('\n\n');
-
-                // Keep the last partial event in the buffer
-                buffer = events.pop();
-
-                for (const evt of events) {
-                    const line = evt.trim();
-                    if (line.startsWith('data:')) {
-                        try {
-                            const dataStr = line.replace('data: ', '').trim();
-                            if (!dataStr) continue;
-                            const parsed = JSON.parse(dataStr);
-
-                            if (parsed.citations && parsed.citations.length > 0) {
-                                onCitations(parsed.citations);
-                            }
-                            if (parsed.chunk) {
-                                onChunk(parsed.chunk);
-                            }
-                            if (parsed.final && onFinal) {
-                                onFinal(parsed.final);
-                            }
-                        } catch (err) {
-                            console.error("Failed to parse SSE line", line, err);
-                        }
-                    }
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) throw new Error('The connection closed before the answer finished.');
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split('\n\n');
+            buffer = events.pop();
+            for (const event of events) {
+                if (!event.startsWith('data:')) continue;
+                const payload = JSON.parse(event.slice(5).trim());
+                if (payload.error) throw new Error(payload.error);
+                if (payload.is_final) {
+                    onFinal(payload);
+                    return;
                 }
+                if (payload.chunk) onChunk(payload);
             }
         }
-        
-        // Process any final remaining buffer
-        if (buffer) {
-            const line = buffer.trim();
-            if (line.startsWith('data:')) {
-                try {
-                    const dataStr = line.replace('data: ', '').trim();
-                    if (dataStr) {
-                        const parsed = JSON.parse(dataStr);
-                        if (parsed.citations && parsed.citations.length > 0) {
-                            onCitations(parsed.citations);
-                        }
-                        if (parsed.chunk) {
-                            onChunk(parsed.chunk);
-                        }
-                        if (parsed.final && onFinal) {
-                            onFinal(parsed.final);
-                        }
-                    }
-                } catch (err) {
-                    console.error("Failed to parse final SSE line", line, err);
-                }
-            }
-        }
-    } catch (error) {
-        console.error("Stream Fetch Error:", error);
-        throw error;
+    } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
     }
 };

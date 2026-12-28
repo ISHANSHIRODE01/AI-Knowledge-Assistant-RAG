@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import ChatMessage from './ChatMessage';
 import InputBox from './InputBox';
 import SourcePanel from './SourcePanel';
@@ -6,12 +6,11 @@ import { streamAPI } from '../services/api';
 
 const ChatWindow = () => {
     const [messages, setMessages] = useState([
-        { role: 'assistant', content: 'Hello! I am your **Production-grade AI Knowledge Assistant**. Ask me about the research papers in my database!' }
+        { role: 'assistant', content: 'Ask me about the indexed research sources. Select an inline citation to see its evidence.' }
     ]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isStreaming, setIsStreaming] = useState(false);
-    const streamIndex = useRef(null);
     const messagesEndRef = useRef(null);
 
     const scrollToBottom = () => {
@@ -28,82 +27,42 @@ const ChatWindow = () => {
 
         const userMsg = input;
         setInput('');
-        setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
+        const responseIndex = messages.length + 1;
+        setMessages(prev => [...prev, { role: 'user', content: userMsg },
+            { role: 'assistant', content: '', citations: [] }]);
         setIsLoading(true);
         setIsStreaming(true);
 
-        setMessages(prev => {
-            streamIndex.current = prev.length;
-            return [...prev, { role: 'assistant', content: '', citations: [] }];
-        });
-
-        // Prepare history for the API (take last 4 messages to keep context window clean)
-        const historyForAPI = messages.slice(-4).map(msg => ({
-            role: msg.role,
-            content: msg.content
-        }));
+        const historyForAPI = messages.slice(-4).map(({ role, content }) => ({ role, content }));
+        const updateResponse = (update) => {
+            setMessages(prev => prev.map((message, index) =>
+                index === responseIndex ? { ...message, ...update(message) } : message
+            ));
+        };
 
         try {
-            let streamBuffer = "";
             await streamAPI(
                 userMsg,
                 historyForAPI,
-                (chunk) => {
+                ({ chunk, citations }) => {
                     setIsLoading(false);
-                    streamBuffer += chunk;
-                    setMessages(prev => {
-                        const newMsg = [...prev];
-                        if (streamIndex.current !== null && newMsg[streamIndex.current]) {
-                            newMsg[streamIndex.current].content = streamBuffer;
-                        }
-                        return newMsg;
-                    });
+                    updateResponse(message => ({
+                        content: message.content + chunk,
+                        citations: [...new Map([...message.citations, ...citations]
+                            .map(citation => [citation.id, citation])).values()],
+                    }));
                 },
-                (citations) => {
-                    setMessages(prev => {
-                        const newMsg = [...prev];
-                        if (streamIndex.current !== null && newMsg[streamIndex.current]) {
-                            newMsg[streamIndex.current].citations = citations;
-                        }
-                        return newMsg;
-                    });
-                },
-                (finalContent) => {
-                    // This is the CRITICAL fix: replace the content instead of appending
-                    setMessages(prev => {
-                        const newMsg = [...prev];
-                        if (streamIndex.current !== null && newMsg[streamIndex.current]) {
-                            newMsg[streamIndex.current].content = finalContent;
-                        }
-                        return newMsg;
-                    });
-                }
+                ({ final, citations }) => updateResponse(() => ({ content: final, citations }))
             );
         } catch (error) {
-            setMessages(prev => {
-                const newMsg = [...prev];
-                if (streamIndex.current !== null && newMsg[streamIndex.current]) {
-                    newMsg[streamIndex.current].content += "\n\n**Error:** Lost connection to the knowledge engine.";
-                }
-                return newMsg;
-            });
-            console.error(error);
+            updateResponse(() => ({ content: error.message, citations: [] }));
         } finally {
             setIsLoading(false);
             setIsStreaming(false);
-            // streamIndex.current = null; removed to prevent race conditions in React 18 batched state updates
         }
     };
 
-    // Calculate latest citations
-    const latestCitations = useMemo(() => {
-        for (let i = messages.length - 1; i >= 0; i--) {
-            if (messages[i].role === 'assistant' && messages[i].citations && messages[i].citations.length > 0) {
-                return messages[i].citations;
-            }
-        }
-        return [];
-    }, [messages]);
+    const latestCitations = [...messages].reverse().find(message => message.role === 'assistant')?.citations || [];
 
     return (
         <div className="flex h-full bg-white dark:bg-gray-900 overflow-hidden transition-colors rounded-xl shadow-xl border border-gray-200 dark:border-gray-700">

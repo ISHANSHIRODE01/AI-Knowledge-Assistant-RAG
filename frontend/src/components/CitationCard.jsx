@@ -1,18 +1,20 @@
 import React from 'react';
-import { BookOpen } from 'lucide-react';
 
-const CitationCard = ({ citation }) => {
-    return (
-        <div className="flex items-start bg-gray-50 border border-gray-200 rounded-lg p-3 mt-2 shadow-sm">
-            <BookOpen className="w-5 h-5 text-indigo-500 mt-1 mr-3 flex-shrink-0" />
-            <div>
-                <h4 className="text-sm font-semibold text-gray-800">{citation.title}</h4>
-                <p className="text-xs text-gray-500">
-                    Source: {citation.source} {citation.page ? `• Page ${citation.page}` : ''}
-                </p>
-            </div>
-        </div>
-    );
-};
+const CitationCard = ({ citation }) => (
+    <div className="mt-2 space-y-2 text-sm">
+        <p className="font-semibold">{citation.title}</p>
+        {citation.evidence_type && <p className="text-xs capitalize">{citation.evidence_type}</p>}
+        {citation.page && <p className="text-xs">Page {citation.page}</p>}
+        <blockquote className="whitespace-pre-wrap border-l-2 border-indigo-500 pl-3">
+            {citation.snippet}
+        </blockquote>
+        {citation.url && (
+            <a className="text-indigo-600 dark:text-indigo-300 underline"
+                href={citation.url} target="_blank" rel="noreferrer">
+                Open paper
+            </a>
+        )}
+    </div>
+);
 
 export default CitationCard;

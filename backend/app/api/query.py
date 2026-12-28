@@ -17,14 +17,18 @@ class QueryRequest(BaseModel):
     history: Optional[List[Message]] = Field(default_factory=list, max_length=20)
 
 class Citation(BaseModel):
+    id: str
+    url: Optional[str] = None
     title: str
     source: str
     snippet: Optional[str] = None
+    evidence_type: Optional[str] = None
     page: Optional[int] = None
 
 class QueryResponse(BaseModel):
     answer: str
     citations: List[Citation]
+    abstained: bool
 
 def get_rag_pipeline() -> RAGPipeline:
     from backend.app.main import rag_pipeline
@@ -41,7 +45,8 @@ def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_r
         result = pipeline.answer_question(request.question, request.history)
         return QueryResponse(
             answer=result["answer"],
-            citations=[Citation(**c) for c in result["citations"]]
+            citations=[Citation(**c) for c in result["citations"]],
+            abstained=result["abstained"]
         )
     except Exception as e:
         logger.error(f"Failed handling /query request: {e}")

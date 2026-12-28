@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     ENABLE_RERANKER: bool = True
     TOP_K_RETRIEVAL: int = 40
     MAX_CONTEXT_CHUNKS: int = 6
+    RERANK_CANDIDATES: int = 20
 
     # Models
     EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"

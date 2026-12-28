@@ -23,7 +23,7 @@ async def lifespan(app: FastAPI):
 
     vector_store = FAISSIndexStore(embedding_provider=settings.EMBEDDING_PROVIDER)
     index_path = Path(settings.FAISS_INDEX_PATH)
-    if (index_path / "index.faiss").exists():
+    if (index_path / "CURRENT").exists() or (index_path / "index.faiss").exists():
         vector_store.load_index(str(index_path))
         dimensions = len(vector_store.embeddings.embed_query("index readiness"))
         if vector_store.vector_store.index.d != dimensions:

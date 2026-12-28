@@ -12,7 +12,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     ENABLE_RERANKER=false \
     STATIC_DIR=/app/frontend-build \
-    DEMO_CORPUS_PATH=/app/fixtures/demo-corpus-v1.json \
+    DEMO_CORPUS_PATH=/app/fixtures/research-corpus-v1.json \
     HF_HOME=/app/model-cache
 COPY backend/requirements.txt backend/requirements-base.txt ./
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \

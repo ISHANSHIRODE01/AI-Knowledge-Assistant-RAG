@@ -1,4 +1,5 @@
 from secrets import compare_digest
+from hashlib import file_digest
 from shutil import copyfileobj
 from tempfile import NamedTemporaryFile
 from pathlib import Path
@@ -11,6 +12,7 @@ from starlette.datastructures import UploadFile
 from backend.app.core.config import settings
 from backend.app.services.chunker import ChunkerService
 from backend.app.services.document_loader import DocumentLoaderService
+from backend.app.services.citation_service import arxiv_id
 
 router = APIRouter()
 
@@ -29,24 +31,21 @@ def require_ingest_key(x_ingest_api_key: str = Header(default="")):
 
 
 def index_documents(docs):
-    from backend.app.main import rag_pipeline, vector_store
+    from backend.app.main import rag_pipeline
 
-    chunks = ChunkerService().chunk_documents(docs)
+    for doc in docs:
+        if identifier := arxiv_id(doc):
+            doc.metadata["source"] = f"arxiv:{identifier}"
+
+    chunks = ChunkerService(settings.CHUNK_SIZE, settings.CHUNK_OVERLAP).chunk_documents(docs)
     if not chunks:
         raise HTTPException(422, "No text found in the supplied documents")
 
-    with vector_store.lock:
-        if vector_store.vector_store is None:
-            vector_store.create_from_chunks(chunks)
-        else:
-            vector_store.vector_store.add_documents(chunks)
-        rag_pipeline.retriever._initialize_bm25()
-        vector_store.save_index()
-
+    changed = rag_pipeline.retriever.publish(chunks)
     return {
-        "message": f"Successfully indexed {len(chunks)} chunks.",
+        "message": f"Successfully indexed {changed} chunks." if changed else "Documents already indexed.",
         "documents": len(docs),
-        "chunks": len(chunks),
+        "chunks": changed,
     }
 
 
@@ -65,6 +64,8 @@ def ingest_pdf(file: UploadFile):
     if file.file.read(5) != b"%PDF-":
         raise HTTPException(400, "Invalid PDF header")
     file.file.seek(0)
+    digest = file_digest(file.file, "sha256").hexdigest()
+    file.file.seek(0)
 
     with NamedTemporaryFile(suffix=".pdf", delete=False) as temp:
         path = Path(temp.name)
@@ -76,7 +77,7 @@ def ingest_pdf(file: UploadFile):
         path.unlink(missing_ok=True)
 
     for doc in docs:
-        doc.metadata.update(title=filename, source="User Upload")
+        doc.metadata.update(title=filename, source="User Upload", doc_id=f"pdf:{digest}")
     return index_documents(docs)
 
 

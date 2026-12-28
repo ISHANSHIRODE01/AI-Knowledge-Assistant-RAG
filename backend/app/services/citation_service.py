@@ -1,50 +1,51 @@
+"""Stable passage identities and the evidence returned with accepted claims."""
+import json
 import re
-import numpy as np
-from typing import List, Dict, Any
+from hashlib import sha256
+
 from langchain_core.documents import Document
 
-class CitationService:
-    @staticmethod
-    def extract_citations(retrieved_docs: List[Document], query: str, embedding_model: Any) -> List[Dict[str, Any]]:
-        """
-        Extract unique paper citations with an 'Evidence' snippet 
-        based on sentence-level similarity to the user query.
-        """
-        unique_papers = {}
-        query_embedding = np.array(embedding_model.embed_query(query))
-        
-        for doc in retrieved_docs:
-            metadata = doc.metadata
-            title = metadata.get("title", "Unknown Title")
-            source = metadata.get("source", "Unknown Source")
-            
-            # Deduplicate by title
-            if title in unique_papers:
-                continue
-                
-            # Extract evidence snippet (most relevant sentence)
-            content = doc.page_content.strip()
-            # Split into sentences using high-level regex
-            sentences = [s.strip() for s in re.split(r'(?<=[.!?])\s+', content) if len(s.strip()) > 10]
-            
-            if not sentences:
-                evidence = content[:150] + "..." if len(content) > 150 else content
-            else:
-                try:
-                    # Embed all sentences
-                    sentence_embeddings = np.array(embedding_model.embed_documents(sentences))
-                    # Calculate cosine similarity (dot product of normalized vectors)
-                    # For all-MiniLM-L6-v2, vectors are usually normalized or close to it
-                    similarities = np.dot(sentence_embeddings, query_embedding)
-                    best_idx = np.argmax(similarities)
-                    evidence = sentences[best_idx]
-                except Exception:
-                    evidence = sentences[0] # Fallback
-            
-            unique_papers[title] = {
-                "title": title,
-                "source": source,
-                "snippet": evidence  # This will be shown as 'Evidence' in frontend
-            }
-        
-        return list(unique_papers.values())
+ARXIV_ID = r"(?:\d{4}\.\d{4,5}|[a-zA-Z][\w.-]*/\d{7})(?:v\d+)?"
+ARXIV_SOURCE = re.compile(
+    rf"(?:arxiv:\s*|https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/)({ARXIV_ID})(?:\.pdf)?/?",
+    re.IGNORECASE,
+)
+PASSAGE_MARKER = re.compile(r"\[(P-[0-9a-f]{12})\]")
+
+
+def arxiv_id(doc: Document) -> str | None:
+    for field in ("source", "entry_id"):
+        match = ARXIV_SOURCE.fullmatch(str(doc.metadata.get(field, "")).strip())
+        if match:
+            return match[1]
+    return None
+
+
+def document_key(doc: Document) -> str:
+    metadata = doc.metadata
+    if identifier := arxiv_id(doc):
+        return "arxiv:" + re.sub(r"v\d+$", "", identifier, flags=re.IGNORECASE)
+    if metadata.get("doc_id"):
+        return str(metadata["doc_id"])
+    return json.dumps([metadata.get("source"), metadata.get("title")])
+
+
+def passage_id(doc: Document) -> str:
+    parts = [document_key(doc), arxiv_id(doc), doc.metadata.get("page"), doc.page_content]
+    digest = sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return f"P-{digest[:12]}"
+
+
+def passage_evidence(doc: Document) -> dict:
+    metadata = doc.metadata
+    identifier = arxiv_id(doc)
+    page = metadata.get("page")
+    return {
+        "id": passage_id(doc),
+        "title": metadata.get("title") or "Untitled document",
+        "source": metadata.get("source") or (f"arxiv:{identifier}" if identifier else "Unknown source"),
+        "url": f"https://arxiv.org/abs/{identifier}" if identifier else None,
+        "page": page + 1 if isinstance(page, int) and page >= 0 else None,
+        "snippet": doc.page_content,
+        "evidence_type": metadata.get("evidence_type"),
+    }
