@@ -29,7 +29,7 @@ cold starts.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | dense | 39/40 | 39/40 | 38/45 | 5/6 | 9.47 s | 9.51 s |
 | hybrid | 32/40 | 32/40 | 40/48 | 7/7 | 9.79 s | 9.84 s |
-| reranked | Daily quota blocked generation | ? | ? | ? | ? | ? |
+| reranked | Daily quota blocked generation | n/a | n/a | n/a | n/a | n/a |
 
 Groq returned HTTP 429 and reported 100 of 100 daily requests used. Dense
 completed seven of eight unanswerable requests and abstained on all seven.
