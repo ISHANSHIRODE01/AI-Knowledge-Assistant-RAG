@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     CHUNK_OVERLAP: int = 100
 
     # Retrieval
+    ENABLE_RERANKER: bool = True
     TOP_K_RETRIEVAL: int = 40
     MAX_CONTEXT_CHUNKS: int = 6
 

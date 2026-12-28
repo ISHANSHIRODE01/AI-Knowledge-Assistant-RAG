@@ -128,6 +128,7 @@ across redeploys. The versioned corpus is seeded again on a fresh filesystem.
 | `GROQ_API_KEY` | Required runtime secret for live answers |
 | `GROQ_MODEL` | Optional runtime override for the Groq model |
 | `INGEST_API_KEY` | Optional server-side secret. An empty value disables ingestion |
+| `ENABLE_RERANKER` | Optional. The standalone image disables the cross-encoder for low-memory hosts. Compose and local Python enable it |
 | `MAX_UPLOAD_BYTES` | Optional runtime PDF limit, defaults to 10 MiB |
 | `DEMO_CORPUS_PATH` | Runtime seed path. The image defaults to the bundled fixture |
 | `FAISS_INDEX_PATH` | Runtime index directory. Defaults to `data/faiss_index` |

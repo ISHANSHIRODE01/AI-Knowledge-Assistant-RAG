@@ -26,7 +26,7 @@ class DocumentRetriever:
         self.bm25 = None
         self.corpus_docs = []
 
-        self.cross_encoder = self._load_cross_encoder()
+        self.cross_encoder = self._load_cross_encoder() if settings.ENABLE_RERANKER else None
         self._initialize_bm25()
 
     def _load_cross_encoder(self):

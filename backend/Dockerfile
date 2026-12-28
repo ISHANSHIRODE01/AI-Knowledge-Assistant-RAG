@@ -10,6 +10,7 @@ RUN npm run build
 FROM python:3.11-slim-bookworm
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
+    ENABLE_RERANKER=false \
     STATIC_DIR=/app/frontend-build \
     DEMO_CORPUS_PATH=/app/fixtures/demo-corpus-v1.json \
     HF_HOME=/app/model-cache
