@@ -4,7 +4,7 @@ import re
 from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.constants import INSUFFICIENT_EVIDENCE
-from backend.app.rag.generator import LLMGenerator
+from backend.app.rag.generator import GenerationRateLimited, LLMGenerator
 from backend.app.rag.retriever import DocumentRetriever
 from backend.app.services.citation_service import PASSAGE_MARKER, passage_evidence
 from backend.app.vector_store.faiss_store import FAISSIndexStore
@@ -78,6 +78,10 @@ class RAGPipeline:
                             yield event({"chunk": ("\n\n" if claims else "") + claim[0],
                                          "citations": payload["citations"]})
                             claims.append(claim)
+            except GenerationRateLimited as exc:
+                yield event({"error": str(exc), "code": "rate_limited",
+                             "retry_after": exc.retry_after, "is_final": True})
+                return
             except RuntimeError:
                 yield event({"error": "Answer generation failed. Please try again.", "is_final": True})
                 return

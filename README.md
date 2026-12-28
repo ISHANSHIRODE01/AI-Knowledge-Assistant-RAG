@@ -46,7 +46,7 @@ Reproduce:
 ```bash
 python scripts/fetch_arxiv.py --per-category 175
 python scripts/prepare_documents.py
-python scripts/build_vector_db.py
+python -m scripts.build_vector_db
 python evaluation/build_dataset.py --skip-llm --n-title 100
 python evaluation/run_eval.py
 # writes evaluation/results/RETRIEVAL_REPORT.md and retrieval_results.json

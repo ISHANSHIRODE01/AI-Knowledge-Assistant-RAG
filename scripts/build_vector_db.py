@@ -1,5 +1,5 @@
 """
-Chunk the prepared documents and build a FAISS index.
+Chunk prepared documents and publish a new FAISS index generation.
 
 Notable choices
 ---------------
@@ -22,12 +22,11 @@ import json
 import logging
 import os
 
-from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from backend.app.core.config import settings
-from backend.app.rag.embeddings import get_embedding_model
+from backend.app.vector_store.faiss_store import FAISSIndexStore
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -64,19 +63,9 @@ def build(source: str, dest: str) -> int:
     chunks = _chunk_documents(records)
     logger.info("chunked to %d pieces (target size=%d, overlap=%d)", len(chunks), settings.CHUNK_SIZE, settings.CHUNK_OVERLAP)
 
-    embeddings = get_embedding_model()
-    logger.info("embedding %d chunks with %s", len(chunks), settings.EMBEDDING_MODEL_NAME)
-
-    # `FAISS.from_documents` batches internally via the embedding wrapper; no
-    # need to hand-roll a batching loop with tqdm, which the previous script
-    # did and then discarded the metadata by using `from_embeddings` instead
-    # of `from_documents` (a subtle bug — `from_embeddings` does keep metadata,
-    # but the round-trip through raw floats was unnecessary work).
-    store = FAISS.from_documents(chunks, embeddings)
-
-    os.makedirs(dest, exist_ok=True)
-    store.save_local(dest)
-    logger.info("saved FAISS index to %s (%d chunks)", dest, len(chunks))
+    store = FAISSIndexStore(embedding_provider=settings.EMBEDDING_PROVIDER)
+    store.create_from_chunks(chunks)
+    store.save_index(dest)
     return len(chunks)
 
 

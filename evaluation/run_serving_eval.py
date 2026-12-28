@@ -7,6 +7,7 @@ import math
 import platform
 from importlib.metadata import version
 from pathlib import Path
+from random import Random
 from statistics import mean
 from time import perf_counter
 
@@ -21,6 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "fixtures/research-corpus-v1.json"
 QUESTIONS = ROOT / "evaluation/research-questions-v1.json"
 MODES = ("dense", "hybrid", "reranked")
+
+
+class ProviderPaused(RuntimeError):
+    pass
 
 
 def percentile95(samples):
@@ -43,6 +48,8 @@ async def stream_answer(pipeline, question, mode):
             first_claim = (perf_counter() - started) * 1000
         if data.get("is_final"):
             final = data
+    if final and final.get("code") == "rate_limited" and (final.get("retry_after") or 0) > 60:
+        raise ProviderPaused(f"Groq requested a delay of {final['retry_after']} seconds")
     if not final or final.get("error"):
         raise RuntimeError((final or {}).get("error", "No terminal stream event"))
     return {
@@ -63,13 +70,17 @@ def summarize(rows):
         (slice_name, [row for row in rows if row["slice"] == slice_name]) for slice_name in slices
     ]:
         labeled = [row for row in selection if row["gold_ids"]]
-        metrics = {"questions": len(selection)}
+        metrics = {
+            "questions": len(selection),
+            "p95_retrieval_ms": percentile95([row["retrieval_ms"] for row in selection if "retrieval_ms" in row]),
+        }
         for k in (1, settings.MAX_CONTEXT_CHUNKS):
             if labeled:
                 metrics[f"recall@{k}"] = mean(recall_at_k(row["retrieved"], set(row["gold_ids"]), k) for row in labeled)
                 metrics[f"ndcg@{k}"] = mean(ndcg_at_k(row["retrieved"], set(row["gold_ids"]), k) for row in labeled)
         generated = [row for row in selection if "abstained" in row]
         metrics["generation_errors"] = sum("error" in row for row in selection)
+        metrics["generated"] = len(generated)
         if generated:
             metrics["abstention_accuracy"] = sum(row["abstained"] == (not row["gold_ids"]) for row in generated) / len(selection)
             metrics["p95_first_model_token_ms"] = percentile95([row["first_model_token_ms"] for row in generated if row["first_model_token_ms"] is not None])
@@ -116,24 +127,66 @@ async def run(args):
         "rerank_candidates": settings.RERANK_CANDIDATES,
         "modes": {},
     }
+    if args.resume:
+        previous = json.loads(args.output.read_text(encoding="utf-8"))
+        comparable = ("corpus_sha256", "questions_sha256", "package_versions", "model",
+                      "embedding_model", "context_k", "candidate_k", "rerank_candidates")
+        if any(previous.get(key) != report[key] for key in comparable):
+            raise ValueError("Saved results use a different dataset or configuration")
+        report["modes"] = previous["modes"]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+
+    def checkpoint():
+        pending = args.output.with_suffix(".pending")
+        pending.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        pending.replace(args.output)
+
+    attempted = 0
+    order = questions.copy()
+    Random(48).shuffle(order)
     for mode in args.modes:
-        rows = []
+        saved = report["modes"].get(mode, {}).get("queries", [])
+        rows = {row["id"]: row for row in saved}
         retriever.retrieve(questions[0]["question"], mode=mode)
-        for query in questions:
+        consecutive_errors = 0
+        for query in order:
+            existing = rows.get(query["id"], {})
+            generate = pipeline is not None and query["slice"] != "exact_title"
+            if existing and (not generate or "abstained" in existing):
+                continue
             gold = [gold_ids[label] for label in query["supporting_passages"]]
+            started = perf_counter()
             docs = retriever.retrieve(query["question"], mode=mode)
-            row = {**query, "gold_ids": gold, "retrieved": [passage_id(doc) for doc in docs]}
-            if pipeline is not None and query["slice"] != "exact_title":
+            retrieval_ms = (perf_counter() - started) * 1000
+            row = {**query, "gold_ids": gold, "retrieved": [passage_id(doc) for doc in docs],
+                   "retrieval_ms": retrieval_ms}
+            if "error" in existing:
+                row["prior_errors"] = [*existing.get("prior_errors", []), existing["error"]]
+            paused = False
+            if generate:
+                if args.max_generation_requests is not None and attempted >= args.max_generation_requests:
+                    print("Request budget reached. Saved completed cases; rerun with --resume.")
+                    return
+                attempted += 1
                 try:
                     row.update(await stream_answer(pipeline, query["question"], mode))
+                    consecutive_errors = 0
+                except ProviderPaused as exc:
+                    row["error"] = str(exc)
+                    paused = True
                 except RuntimeError as exc:
                     row["error"] = str(exc)
-            rows.append(row)
-            if pipeline is not None and query["slice"] != "exact_title" and args.gap_seconds:
+                    consecutive_errors += 1
+            rows[query["id"]] = row
+            ordered_rows = [rows[item["id"]] for item in questions if item["id"] in rows]
+            report["modes"][mode] = {"summary": summarize(ordered_rows), "queries": ordered_rows}
+            checkpoint()
+            if paused:
+                raise SystemExit("Provider quota exhausted. Saved progress; resume after quota recovers.")
+            if consecutive_errors >= 3:
+                raise SystemExit("Three consecutive generation errors. Saved progress; resume after checking Groq.")
+            if generate and args.gap_seconds:
                 await asyncio.sleep(args.gap_seconds)
-        report["modes"][mode] = {"summary": summarize(rows), "queries": rows}
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(mode, json.dumps(report["modes"][mode]["summary"]["showcase"]), flush=True)
 
 
@@ -141,6 +194,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--modes", choices=MODES, nargs="+", default=MODES)
     parser.add_argument("--retrieval-only", action="store_true")
-    parser.add_argument("--gap-seconds", type=float, default=1.5, help="Pause between provider calls, outside latency measurement")
+    parser.add_argument("--resume", action="store_true", help="Reuse completed cases from the output file")
+    parser.add_argument("--max-generation-requests", type=int, help="Limit new Groq calls during this run")
+    parser.add_argument("--gap-seconds", type=float, default=7, help="Pause between provider calls, outside latency measurement")
     parser.add_argument("--output", type=Path, default=ROOT / "evaluation/results/serving-eval.json")
     asyncio.run(run(parser.parse_args()))

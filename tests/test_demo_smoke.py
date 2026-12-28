@@ -2,6 +2,8 @@ import re
 from pathlib import Path
 
 import pytest
+from groq import RateLimitError
+from httpx import Request, Response
 from fastapi.testclient import TestClient
 from langchain_core.documents import Document
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -25,6 +27,9 @@ class StubChat:
             return AIMessage(content="")
         assert "Evidence code: nebula-42" in messages[-1].content
         prompt = messages[-1].content
+        if "Simulate a quota error" in prompt:
+            response = Response(429, headers={"Retry-After": "864"}, request=Request("POST", "https://api.groq.com"))
+            raise RateLimitError("Quota exhausted", response=response, body=None)
         if "What is missing?" in prompt or "Give a fabricated answer" in prompt:
             return AIMessage(content="A fabricated answer. [P-000000000000]")
         identifier = re.search(r'P-[0-9a-f]{12}', prompt)[0]
@@ -97,6 +102,13 @@ def test_ingest_retrieve_query_and_stream(demo, monkeypatch):
         unsupported = client.post("/api/v1/stream", json={"question": "Give a fabricated answer"})
         assert '"abstained": true' in unsupported.text
         assert 'P-000000000000' not in unsupported.text
+        quota = {"question": "Simulate a quota error"}
+        limited = client.post("/api/v1/query", json=quota)
+        assert limited.status_code == 429
+        assert limited.headers["Retry-After"] == "864"
+        limited_stream = client.post("/api/v1/stream", json=quota)
+        assert '"code": "rate_limited"' in limited_stream.text
+        assert '"abstained"' not in limited_stream.text
         stream = client.post("/api/v1/stream", json=question)
         assert stream.status_code == 200
         assert stream.headers["content-type"].startswith("text/event-stream")

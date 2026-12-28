@@ -29,6 +29,7 @@ flowchart LR
   directory. An atomic `CURRENT` pointer replacement commits that generation
   before the in-memory pair becomes visible. Startup rebuilds BM25 from the
   committed FAISS document store. Legacy index directories remain readable.
+  Offline rebuilds use the same generation format and take effect on restart.
 - An ingested document is identified by its arXiv ID or PDF content hash.
   Chunks have stable passage IDs derived from document identity, arXiv version,
   page, and text. Re-ingesting unchanged passages reuses the current generation.

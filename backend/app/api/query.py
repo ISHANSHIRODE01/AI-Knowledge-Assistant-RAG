@@ -3,6 +3,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import List, Optional
 from backend.app.rag.pipeline import RAGPipeline
+from backend.app.rag.generator import GenerationRateLimited
 from backend.app.core.logger import logger
 
 router = APIRouter()
@@ -48,6 +49,9 @@ def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_r
             citations=[Citation(**c) for c in result["citations"]],
             abstained=result["abstained"]
         )
+    except GenerationRateLimited as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
+        raise HTTPException(429, str(exc), headers=headers) from exc
     except Exception as e:
         logger.error(f"Failed handling /query request: {e}")
         raise HTTPException(status_code=500, detail="Query failed")
