@@ -49,10 +49,6 @@ if settings.CORS_ORIGINS:
     )
 
 
-@app.get("/")
-async def root():
-    return {"message": "Welcome to AI Knowledge Assistant API. Access /docs for API documentation.", "version": "1.0.0"}
-
 app.include_router(query_router, prefix="/api/v1")
 app.include_router(ingest_router, prefix="/api/v1")
 app.include_router(health_router, prefix="/api/v1")
@@ -62,7 +58,7 @@ if settings.STATIC_DIR:
 else:
     @app.get("/")
     async def root():
-        return {"message": "AI Knowledge Assistant API", "docs": "/docs"}
+        return {"message": "Welcome to AI Knowledge Assistant API. Access /docs for API documentation.", "version": "1.0.0"}
 
 
 if __name__ == "__main__":
