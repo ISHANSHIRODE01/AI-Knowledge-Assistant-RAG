@@ -1,11 +1,23 @@
 # AI Knowledge Assistant — RAG over arXiv Papers
 
-A retrieval-augmented generation system that answers questions over research papers using **hybrid dense + sparse retrieval** with optional **cross-encoder reranking**, with passage-level citations and a versioned serving benchmark.
+A research assistant that combines semantic and keyword search and streams
+answers with clickable passage citations. Each citation opens the exact indexed
+excerpt and its arXiv paper link when available. The assistant gives an explicit
+insufficient-evidence response when the corpus lacks an answer.
 
-- FastAPI backend, React frontend, FAISS + BM25, Groq-hosted GPT-OSS 120B, all cited answers streamed via SSE.
-- Full ablation harness in `evaluation/` with hand-verified metric implementations and reproducible numbers on a real corpus.
+[Try the live demo](https://ai-knowledge-assistant-rag.onrender.com/) ?
+[Portfolio case study](https://ishan-portfolio-two-psi.vercel.app/projects/1) ?
+[Serving benchmark](evaluation/SERVING_REPORT.md)
 
----
+Ask **How do DPR and ColBERT differ in what they store and compare for a passage?**
+Select an inline citation to inspect the evidence. The read-only Render showcase
+indexes 19 passages, including curated notes linked to eight arXiv papers.
+
+- **Retrieval and generation:** FAISS and BM25, optional MiniLM cross-encoder,
+  and GPT-OSS 120B served through Groq. The Render showcase uses hybrid retrieval.
+- **Index updates:** Ingestion publishes a matching FAISS and BM25 generation.
+  Unchanged re-ingestion adds no duplicate passages.
+- **Stack:** FastAPI, React, Docker, GitHub Actions, and Render.
 
 ## Serving benchmark
 
@@ -15,6 +27,16 @@ with a [versioned corpus](fixtures/research-corpus-v1.json) of 19 passages, incl
 curated notes for eight arXiv papers. The questions cover terminology, paraphrases,
 cross-paper comparisons, and questions the corpus cannot answer. Exact-title
 lookup is reported separately. See the [benchmark report](evaluation/SERVING_REPORT.md).
+
+| Serving configuration | Recall@6 | nDCG@6 | p95 retrieval |
+| --- | ---: | ---: | ---: |
+| Dense | 98.4% | 0.865 | 13 ms |
+| Hybrid | 100% | 0.928 | 14 ms |
+| Reranked | 100% | 0.958 | 446 ms |
+
+Recall and ranking scores cover 32 answerable non-title queries on the frozen
+19-passage corpus. Retrieval latency excludes answer generation. The report
+records 71 completed generation streams and the remaining Groq quota gaps.
 
 ```bash
 python -m evaluation.run_serving_eval
