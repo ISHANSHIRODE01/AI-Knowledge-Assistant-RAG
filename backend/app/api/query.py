@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException, Depends
+import re
+
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import List, Optional
-from backend.app.rag.pipeline import RAGPipeline
+from backend.app.rag.pipeline import RAGPipeline, event
 from backend.app.rag.generator import GenerationRateLimited
 from backend.app.core.logger import logger
 
@@ -35,6 +37,24 @@ class QueryResponse(BaseModel):
     citations: List[Citation]
     abstained: bool
 
+WELCOME = (
+    "Hello! Welcome to the AI Knowledge Assistant. Ask me about the indexed AI research papers: "
+    "I can explain a concept, compare methods, or look up an evaluation result from the available sources. "
+    "Try one of the example questions below to get started."
+)
+WELCOME_INTENT = re.compile(
+    r"(?:hi|hello|hey)(?: there| bot| assistant)?|good (?:morning|afternoon|evening)|"
+    r"help|what can (?:i ask|you do|you answer)|what can i ask (?:you|about)"
+)
+
+
+def welcome_reply(question: str) -> QueryResponse | None:
+    text = re.sub(r"[^\w\s]", " ", question.casefold())
+    if WELCOME_INTENT.fullmatch(" ".join(text.split())):
+        return QueryResponse(answer=WELCOME, citations=[], abstained=False)
+    return None
+
+
 def get_rag_pipeline() -> RAGPipeline:
     from backend.app.main import rag_pipeline
     if not rag_pipeline:
@@ -45,7 +65,10 @@ def get_rag_pipeline() -> RAGPipeline:
     return rag_pipeline
 
 @router.post("/query", response_model=QueryResponse)
-def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
+def query_documents(request: QueryRequest):
+    if reply := welcome_reply(request.question):
+        return reply
+    pipeline = get_rag_pipeline()
     try:
         result = pipeline.answer_question(request.question, request.history)
         return QueryResponse(
@@ -61,8 +84,13 @@ def query_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_r
         raise HTTPException(status_code=500, detail="Query failed")
 
 @router.post("/stream")
-async def stream_documents(request: QueryRequest, pipeline: RAGPipeline = Depends(get_rag_pipeline)):
+async def stream_documents(request: QueryRequest):
     """Async generator stream using Server-Sent Events (SSE)."""
+    if reply := welcome_reply(request.question):
+        return StreamingResponse(iter([event({
+            "final": reply.answer, "citations": [], "abstained": False, "is_final": True
+        })]), media_type="text/event-stream")
+    pipeline = get_rag_pipeline()
     try:
         logger.info("Opening HTTP Server-Sent Event connection for streaming.")
         return StreamingResponse(

@@ -95,21 +95,11 @@ const ChatWindow = ({ docs, passages }) => {
                                 <h2 id="welcome-heading" className="text-2xl sm:text-3xl font-bold">Explore AI research with sources</h2>
                                 <p className="mt-3 leading-relaxed text-sm sm:text-base text-gray-600 dark:text-gray-300">
                                     Search arXiv abstracts and selected full papers on retrieval and RAG. Ask about a concept, compare methods, or look up how a paper evaluated its system.
-                                    If the indexed sources don?t cover your question, the assistant will say so.
+                                    If the indexed sources do not cover your question, the assistant will say so.
                                 </p>
 
-                                <h3 className="mt-7 mb-3 font-semibold">Try a question</h3>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    {examples.map(question => (
-                                        <button key={question} type="button" onClick={() => void sendQuestion(question)}
-                                            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-left text-sm hover:border-indigo-500 focus-visible:outline-indigo-500">
-                                            {question}
-                                        </button>
-                                    ))}
-                                </div>
-
                                 <details className="mt-6 rounded-lg border border-gray-300 dark:border-gray-600 p-4 text-sm">
-                                    <summary className="cursor-pointer font-semibold">What?s in the dataset?</summary>
+                                    <summary className="cursor-pointer font-semibold">What is in the dataset?</summary>
                                     <p className="mt-3 leading-relaxed text-gray-600 dark:text-gray-300">
                                         The library includes arXiv abstracts, curated notes, and 25 licensed ACL Anthology papers indexed page by page. Use full-text sources for methods and evaluation details. For other papers, the assistant can answer from the abstract or notes.
                                     </p>
@@ -160,6 +150,22 @@ const ChatWindow = ({ docs, passages }) => {
                         <div ref={messagesEndRef} className="h-4" />
                     </div>
                 </div>
+
+                <section aria-label="Example questions"
+                    className="shrink-0 border-t border-gray-200 bg-white px-4 pb-3 pt-3 dark:border-gray-700 dark:bg-gray-800 sm:px-6">
+                    <div className="mx-auto max-w-4xl">
+                        <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">Try a question</h2>
+                        <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2">
+                            {examples.map(question => (
+                                <button key={question} type="button" disabled={isStreaming}
+                                    onClick={() => void sendQuestion(question)}
+                                    className="w-56 shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-left text-sm text-gray-800 hover:border-indigo-500 focus-visible:outline-indigo-500 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100 sm:w-auto">
+                                    {question}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </section>
 
                 <InputBox 
                     input={input} 
