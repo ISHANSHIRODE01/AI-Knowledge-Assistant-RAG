@@ -13,6 +13,7 @@ const examples = [
 
 const ChatWindow = ({ docs, passages }) => {
     const [messages, setMessages] = useState([]);
+    const [paperSearch, setPaperSearch] = useState('');
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isStreaming, setIsStreaming] = useState(false);
@@ -70,7 +71,11 @@ const ChatWindow = ({ docs, passages }) => {
         void sendQuestion(input);
     };
 
-    const papers = docs.filter(doc => doc.pdf_url);
+    const papers = [...new Map(docs.filter(doc => doc.pdf_url)
+        .map(doc => [doc.pdf_url, doc])).values()];
+    const matchingPapers = papers.filter(paper =>
+        `${paper.title} ${paper.source}`.toLowerCase().includes(paperSearch.trim().toLowerCase())
+    );
     const latestCitations = [...messages].reverse().find(message => message.role === 'assistant')?.citations || [];
 
     return (
@@ -89,8 +94,8 @@ const ChatWindow = ({ docs, passages }) => {
                             <section aria-labelledby="welcome-heading" className="mx-auto max-w-2xl py-6 sm:py-10 text-gray-900 dark:text-gray-100">
                                 <h2 id="welcome-heading" className="text-2xl sm:text-3xl font-bold">Explore AI research with sources</h2>
                                 <p className="mt-3 leading-relaxed text-sm sm:text-base text-gray-600 dark:text-gray-300">
-                                    This demo searches curated notes linked to eight arXiv papers. Ask about a concept, compare methods, or look up a result.
-                                    Answers are based on those excerpts. If the notes don?t cover your question, the assistant will say so.
+                                    Search arXiv abstracts and curated notes in AI, machine learning, language, and computer vision. Ask about a concept, compare methods, or look up a reported result.
+                                    If the indexed sources don?t cover your question, the assistant will say so.
                                 </p>
 
                                 <h3 className="mt-7 mb-3 font-semibold">Try a question</h3>
@@ -106,26 +111,35 @@ const ChatWindow = ({ docs, passages }) => {
                                 <details className="mt-6 rounded-lg border border-gray-300 dark:border-gray-600 p-4 text-sm">
                                     <summary className="cursor-pointer font-semibold">What?s in the dataset?</summary>
                                     <p className="mt-3 leading-relaxed text-gray-600 dark:text-gray-300">
-                                        The public showcase uses 19 passages: curated notes linked to eight arXiv papers and three short demo notes.
-                                        Topics include Transformers, BERT, T5, dense retrieval, RAG, ColBERT, BEIR and HumanEval.
-                                        The notes summarize selected findings and methods from those papers. The full PDFs are available separately.
+                                        The library combines recent arXiv titles and abstracts with foundational papers, curated research notes, and a few demo notes.
+                                        The assistant can explain what the index covers. For details such as full methods, proofs, and tables, use the original PDFs.
                                     </p>
                                     {passages !== null && (
                                         <p className="mt-2 text-gray-600 dark:text-gray-300">
-                                            Current index: {passages} passages across {docs.length} sources.
+                                            Current index: {passages.toLocaleString()} passages. Browse {papers.length.toLocaleString()} versioned paper PDFs below.
                                         </p>
                                     )}
                                     {papers.length > 0 && (
-                                        <ul className="mt-3 space-y-2">
-                                            {papers.map(paper => (
-                                                <li key={paper.pdf_url}>
-                                                    <a className="text-indigo-700 dark:text-indigo-300 underline"
-                                                        href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
-                                                        {paper.title} (PDF)
-                                                    </a>
-                                                </li>
-                                            ))}
-                                        </ul>
+                                        <div className="mt-4">
+                                            <label htmlFor="paper-search" className="block font-medium">Find a paper</label>
+                                            <input id="paper-search" value={paperSearch} onChange={event => setPaperSearch(event.target.value)}
+                                                placeholder="Search titles or arXiv IDs"
+                                                className="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800" />
+                                            <ul className="mt-3 space-y-2">
+                                                {matchingPapers.slice(0, 10).map(paper => (
+                                                    <li key={paper.pdf_url}>
+                                                        <a className="text-indigo-700 dark:text-indigo-300 underline"
+                                                            href={paper.pdf_url} target="_blank" rel="noopener noreferrer">
+                                                            {paper.title} (PDF)
+                                                        </a>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                            {!matchingPapers.length && <p className="mt-2">No matching papers.</p>}
+                                            {matchingPapers.length > 10 && (
+                                                <p className="mt-2 text-gray-600 dark:text-gray-300">Showing 10 of {matchingPapers.length.toLocaleString()} papers. Search to narrow the list.</p>
+                                            )}
+                                        </div>
                                     )}
                                 </details>
 

@@ -38,7 +38,7 @@ import xml.etree.ElementTree as ET
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-ARXIV_ENDPOINT = "http://export.arxiv.org/api/query"
+ARXIV_ENDPOINT = "https://export.arxiv.org/api/query"
 ATOM = "{http://www.w3.org/2005/Atom}"
 
 DEFAULT_CATEGORIES = ("cs.AI", "cs.LG", "cs.CL", "cs.CV")
@@ -77,14 +77,14 @@ def _parse_entries(xml_text: str, category: str) -> list[dict]:
     out = []
     for entry in root.findall(f"{ATOM}entry"):
         raw_id = (entry.findtext(f"{ATOM}id") or "").strip()
-        arxiv_id = raw_id.rsplit("/", 1)[-1] if raw_id else ""
+        arxiv_id = urllib.parse.urlsplit(raw_id).path.removeprefix("/abs/") if raw_id else ""
         title = _normalise_ws(entry.findtext(f"{ATOM}title") or "")
         abstract = _normalise_ws(entry.findtext(f"{ATOM}summary") or "")
 
         # An abstract shorter than this is usually a withdrawal notice or a
         # parse artefact, and it would pollute the eval set with a chunk that
         # nothing can meaningfully retrieve.
-        if not title or len(abstract) < 200:
+        if not arxiv_id or not title or len(abstract) < 200:
             continue
 
         authors = [
@@ -119,9 +119,11 @@ def fetch_category(category: str, target: int) -> list[dict]:
             xml_text = _fetch_page(category, start, size)
         except (urllib.error.URLError, TimeoutError) as exc:
             logger.warning("%s: request failed at start=%d (%s); stopping", category, start, exc)
+            time.sleep(REQUEST_DELAY_S)
             break
 
         batch = _parse_entries(xml_text, category)
+        time.sleep(REQUEST_DELAY_S)
         if not batch:
             logger.info("%s: no more entries at start=%d", category, start)
             break
@@ -129,7 +131,6 @@ def fetch_category(category: str, target: int) -> list[dict]:
         collected.extend(batch)
         start += size
         logger.info("%s: %d/%d", category, len(collected), target)
-        time.sleep(REQUEST_DELAY_S)
 
     return collected[:target]
 
@@ -138,6 +139,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Fetch an arXiv corpus via the public API")
     ap.add_argument("--categories", nargs="*", default=list(DEFAULT_CATEGORIES))
     ap.add_argument("--per-category", type=int, default=200)
+    ap.add_argument("--min-papers", type=int, default=1, help="Fail if fewer unique papers were collected")
     ap.add_argument("--output", default="data/raw/arxiv_papers.json")
     args = ap.parse_args()
 
@@ -148,12 +150,13 @@ def main() -> None:
             # Papers are cross-listed, so the same id shows up under several
             # categories. Deduplicate or the eval set gets duplicate documents
             # that are each other's correct answer.
-            if paper["id"] and paper["id"] not in seen:
-                seen.add(paper["id"])
+            key = re.sub(r"v\d+$", "", paper["id"])
+            if key not in seen:
+                seen.add(key)
                 papers.append(paper)
 
-    if not papers:
-        raise SystemExit("fetched 0 papers; is the network reachable?")
+    if len(papers) < args.min_papers:
+        raise SystemExit(f"Fetched {len(papers)} unique papers, below the required {args.min_papers}.")
 
     os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as fh:

@@ -9,7 +9,7 @@ from rank_bm25 import BM25Okapi
 
 from backend.app.core.config import settings
 from backend.app.core.logger import logger
-from backend.app.services.citation_service import passage_id
+from backend.app.services.citation_service import document_key, passage_id
 from backend.app.vector_store.faiss_store import FAISSIndexStore
 
 Mode = Literal["dense", "hybrid", "reranked"]
@@ -95,4 +95,17 @@ class DocumentRetriever:
             shortlist = ranked[:max(limit, settings.RERANK_CANDIDATES)]
             scores = self.cross_encoder.predict([[query, doc.page_content] for doc in shortlist])
             ranked = [doc for doc, _ in sorted(zip(shortlist, scores), key=lambda pair: pair[1], reverse=True)]
+        if mode == "hybrid":
+            counts = Counter()
+            diverse, overflow = [], []
+            for doc in ranked:
+                key = document_key(doc)
+                if counts[key] < 2:
+                    diverse.append(doc)
+                    counts[key] += 1
+                else:
+                    overflow.append(doc)
+                if len(diverse) == limit:
+                    return diverse
+            return (diverse + overflow)[:limit]
         return ranked[:limit]

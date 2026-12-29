@@ -10,8 +10,10 @@ insufficient-evidence response when the corpus lacks an answer.
 [Serving benchmark](evaluation/SERVING_REPORT.md)
 
 Ask **How do DPR and ColBERT differ in what they store and compare for a passage?**
-Select an inline citation to inspect the evidence. The read-only Render showcase
-indexes 19 passages, including curated notes linked to eight arXiv papers.
+The read-only showcase ships with **602 arXiv abstracts** and curated notes.
+The index contains **2,917 passages** across recent and foundational AI research.
+Click citations for the indexed excerpt and a link to the original paper PDF.
+See the [corpus snapshot and scale check](fixtures/ARXIV_SHOWCASE.md).
 
 - **Retrieval and generation:** FAISS and BM25, optional MiniLM cross-encoder,
   and GPT-OSS 120B served through Groq. The Render showcase uses hybrid retrieval.
@@ -103,10 +105,10 @@ index is loading, follow startup with `docker compose logs -f`. Once ready,
 open a citation and compare the claim with its passage. Stop the stack with
 `docker compose down` to preserve the named volumes.
 
-The first start downloads the embedding and reranking models and indexes the [showcase corpus](fixtures/research-corpus-v1.json), which includes
-three original notes and curated notes linked to eight arXiv papers. The serving
-benchmark uses that same corpus. Compose keeps the index and model cache
-in named volumes. An existing index takes precedence over the fixture.
+The Docker build prepares the [expanded arXiv snapshot](fixtures/ARXIV_SHOWCASE.md)
+with a bundled FAISS index and embedding model. Startup reads that index and
+rebuilds BM25 from its stored passages. A persisted local index takes precedence.
+The original 19-passage corpus remains available for repeatable benchmark runs.
 
 ### Stack and host configuration
 
@@ -124,7 +126,7 @@ the same origin and listens on `PORT` (default `8000`). Configure the host healt
 check on `/api/v1/ready`. `/api/v1/health` is a liveness endpoint. Allow the
 first start time to download model weights. Use one replica for the local
 index. Attach writable storage at `/app/data` if you need to retain ingestion
-across redeploys. The versioned corpus is seeded again on a fresh filesystem. Administrative ingestion
+across redeploys. The service loads the image-bundled snapshot on a fresh filesystem. Administrative ingestion
 builds a new FAISS/BM25 generation before committing it. Identical re-ingestion
 is a no-op. Updated documents replace their previous passages. Older generation
 directories are retained on persistent storage for recovery.
@@ -136,7 +138,9 @@ directories are retained on persistent storage for recovery.
 | `INGEST_API_KEY` | Optional server-side secret. An empty value disables ingestion |
 | `ENABLE_RERANKER` | Optional. The standalone image disables the cross-encoder for low-memory hosts. Compose and local Python enable it |
 | `MAX_UPLOAD_BYTES` | Optional runtime PDF limit, defaults to 10 MiB |
-| `DEMO_CORPUS_PATH` | Runtime seed path. The image defaults to the bundled fixture |
+| `BUNDLED_INDEX_PATH` | Image-bundled index used when a local index is absent |
+| `DEMO_CORPUS_PATH` | Optional seed corpus for local Python startup without a bundled index |
+| `EMBEDDINGS_LOCAL_ONLY` | Use cached embedding weights. Enabled in the image |
 | `FAISS_INDEX_PATH` | Runtime index directory. Defaults to `data/faiss_index` |
 | `REACT_APP_API_URL` | Frontend build-time URL. Defaults to the same-origin `/api/v1` |
 | `CORS_ORIGINS` | Runtime JSON array of allowed origins for a separately hosted frontend |

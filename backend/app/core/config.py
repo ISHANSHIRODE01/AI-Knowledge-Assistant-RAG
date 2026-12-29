@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     FAISS_INDEX_PATH: str = "data/faiss_index"
 
     DEMO_CORPUS_PATH: str = ""
+    BUNDLED_INDEX_PATH: str = ""
     INGEST_API_KEY: str = ""
     MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
     CORS_ORIGINS: list[str] = []
@@ -55,6 +56,7 @@ class Settings(BaseSettings):
     RERANK_CANDIDATES: int = 20
 
     # Models
+    EMBEDDINGS_LOCAL_ONLY: bool = False
     EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
     LOCAL_RERANKER_MODEL: str = "models_fixed/ms-marco-MiniLM-L-6-v2"
 
