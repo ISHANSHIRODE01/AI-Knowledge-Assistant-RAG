@@ -37,7 +37,7 @@ const ChatMessage = ({ message }) => {
                                     if (!href?.startsWith(`#${messageId}-`) || !labels.has(id)) {
                                         return <a href={href} {...props}>{children}</a>;
                                     }
-                                    return <a href={href} aria-label={`Show evidence ${labels.get(id)}`}
+                                    return <a href={href} aria-label={`Show source ${labels.get(id)}`}
                                         onClick={() => {
                                             const details = excerpts.current.get(id);
                                             if (details) details.open = true;

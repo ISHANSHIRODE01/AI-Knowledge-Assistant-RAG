@@ -12,7 +12,7 @@ from starlette.datastructures import UploadFile
 from backend.app.core.config import settings
 from backend.app.services.chunker import ChunkerService
 from backend.app.services.document_loader import DocumentLoaderService
-from backend.app.services.citation_service import arxiv_id
+from backend.app.services.citation_service import arxiv_id, paper_links
 
 router = APIRouter()
 
@@ -105,8 +105,15 @@ def list_documents():
         if vector_store.vector_store is None:
             return {"documents": []}
 
-        documents = {
-            (doc.metadata.get("title", "Unknown"), doc.metadata.get("source", "Unknown"))
-            for doc in vector_store.vector_store.docstore._dict.values()
-        }
-    return {"documents": [{"title": title, "source": source} for title, source in sorted(documents)]}
+        documents = {}
+        for doc in vector_store.vector_store.docstore._dict.values():
+            title = doc.metadata.get("title") or "Unknown"
+            source = doc.metadata.get("source") or "Unknown"
+            documents[(title, source)] = {
+                "title": title,
+                "source": source,
+                "evidence_type": doc.metadata.get("evidence_type"),
+                **paper_links(doc),
+            }
+        return {"documents": [documents[key] for key in sorted(documents)],
+                "passages": vector_store.chunk_count()}

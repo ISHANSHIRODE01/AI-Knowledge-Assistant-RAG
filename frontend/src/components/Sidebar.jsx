@@ -31,7 +31,7 @@ const Sidebar = ({ docs }) => {
                 <div className="relative">
                     <input
                         type="text"
-                        placeholder="Search indexed papers..."
+                        placeholder="Search sources..."
                         className="w-full bg-gray-50 dark:bg-gray-900 text-sm py-2 pl-3 pr-10 rounded-lg border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all dark:text-gray-200"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -42,12 +42,12 @@ const Sidebar = ({ docs }) => {
             {/* Content */}
             <div className="p-4 flex-1 overflow-y-auto">
                 <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4 px-2">
-                    Indexed Papers ({filteredDocs.length})
+                    Indexed sources ({filteredDocs.length})
                 </h3>
 
                 {filteredDocs.length === 0 ? (
                     <div className="text-sm text-gray-500 dark:text-gray-400 italic p-4 text-center bg-gray-50 dark:bg-gray-800/50 rounded-lg">
-                        {searchTerm ? "No matching papers found." : "No papers indexed yet."}
+                        {searchTerm ? "No matching sources." : "No sources indexed yet."}
                     </div>
                 ) : (
                     <div className="space-y-2">

@@ -36,6 +36,14 @@ def passage_id(doc: Document) -> str:
     return f"P-{digest[:12]}"
 
 
+def paper_links(doc: Document) -> dict:
+    identifier = arxiv_id(doc)
+    return {
+        "url": f"https://arxiv.org/abs/{identifier}" if identifier else None,
+        "pdf_url": f"https://arxiv.org/pdf/{identifier}" if identifier else None,
+    }
+
+
 def passage_evidence(doc: Document) -> dict:
     metadata = doc.metadata
     identifier = arxiv_id(doc)
@@ -44,7 +52,7 @@ def passage_evidence(doc: Document) -> dict:
         "id": passage_id(doc),
         "title": metadata.get("title") or "Untitled document",
         "source": metadata.get("source") or (f"arxiv:{identifier}" if identifier else "Unknown source"),
-        "url": f"https://arxiv.org/abs/{identifier}" if identifier else None,
+        **paper_links(doc),
         "page": page + 1 if isinstance(page, int) and page >= 0 else None,
         "snippet": doc.page_content,
         "evidence_type": metadata.get("evidence_type"),

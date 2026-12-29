@@ -5,6 +5,7 @@ import { fetchDocuments } from '../services/api';
 
 const ChatPage = () => {
     const [docs, setDocs] = useState([]);
+    const [passages, setPassages] = useState(null);
 
     useEffect(() => {
         const getDocs = async () => {
@@ -12,6 +13,7 @@ const ChatPage = () => {
                 const fetched = await fetchDocuments();
                 if (fetched && fetched.documents) {
                     setDocs(fetched.documents);
+                    setPassages(fetched.passages ?? null);
                 }
             } catch (err) {
                 console.error("Failed to fetch documents", err);
@@ -30,7 +32,7 @@ const ChatPage = () => {
             {/* Main Content Area (Chat + Sources) */}
             <div className="flex flex-1 p-0 md:p-4 lg:p-6 overflow-hidden bg-gray-50/50 dark:bg-gray-900/30">
                 <div className="w-full h-full max-w-[1600px] mx-auto overflow-hidden">
-                    <ChatWindow />
+                    <ChatWindow docs={docs} passages={passages} />
                 </div>
             </div>
         </div>

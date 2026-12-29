@@ -20,6 +20,7 @@ class QueryRequest(BaseModel):
 class Citation(BaseModel):
     id: str
     url: Optional[str] = None
+    pdf_url: Optional[str] = None
     title: str
     source: str
     snippet: Optional[str] = None
