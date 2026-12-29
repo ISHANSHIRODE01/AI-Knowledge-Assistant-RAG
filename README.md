@@ -5,8 +5,8 @@ answers with clickable passage citations. Each citation opens the exact indexed
 excerpt and its arXiv paper link when available. The assistant gives an explicit
 insufficient-evidence response when the corpus lacks an answer.
 
-[Try the live demo](https://ai-knowledge-assistant-rag.onrender.com/) ?
-[Portfolio case study](https://ishan-portfolio-two-psi.vercel.app/projects/1) ?
+[Try the live demo](https://ai-knowledge-assistant-rag.onrender.com/) |
+[Portfolio case study](https://ishan-portfolio-two-psi.vercel.app/projects/1) |
 [Serving benchmark](evaluation/SERVING_REPORT.md)
 
 Ask **How do DPR and ColBERT differ in what they store and compare for a passage?**
@@ -90,9 +90,18 @@ successful update publishes a matching FAISS and BM25 view. See the
 
 ## Run the showcase
 
+Use Docker Compose and a Groq API key for a local chat session. To check retrieval
+without a provider key, follow the [offline smoke suite](#local-development-and-verification).
+
 1. Copy `.env.example` to `.env` and set `GROQ_API_KEY`.
 2. From the repository root run `docker compose up --build`.
 3. Open `http://localhost:8000` and ask **How do DPR and ColBERT differ in what they store and compare for a passage?**
+
+Check [readiness](http://localhost:8000/api/v1/ready) before sending the first
+question. If [health](http://localhost:8000/api/v1/health) responds while the
+index is loading, follow startup with `docker compose logs -f`. Once ready,
+open a citation and compare the claim with its passage. Stop the stack with
+`docker compose down` to preserve the named volumes.
 
 The first start downloads the embedding and reranking models and indexes the [showcase corpus](fixtures/research-corpus-v1.json), which includes
 three original notes and curated notes linked to eight arXiv papers. The serving
@@ -161,12 +170,12 @@ backend/            FastAPI app: api/, core/, rag/, services/, vector_store/
 frontend/           React chat UI
 scripts/            fetch_arxiv.py, prepare_documents.py, build_vector_db.py
 evaluation/         metrics.py, build_dataset.py, run_eval.py, results/
-tests/              test_retrieval_metrics.py
+tests/              test_demo_smoke.py, test_retrieval_metrics.py
 ```
 
 ---
 
-## Known limitations (stated because the alternative is misleading)
+## Evaluation limits
 
 - Relevance judgements are **synthetic**. Title queries are deterministic but a weak proxy for the questions real users ask. Passage-recovery questions share vocabulary with their target passage and inflate lexical retrieval. Neither is a substitute for annotated data — they exist so you can measure *relative* differences between configurations, not claim an absolute capability number.
 - The rerank latency (p50 ≈ 1.7 s) is significant. A production deployment should stream initial hits and rerank asynchronously.
