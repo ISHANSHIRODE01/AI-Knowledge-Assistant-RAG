@@ -21,7 +21,7 @@ of its open access interoperability. [arXiv API terms](https://info.arxiv.org/he
 ## Offline scale check
 
 On a local CPU, hybrid retrieval reached 0.891 exact-note Recall@6, 0.733 nDCG@6 and
-0.953 paper-level Recall@6 at 22 ms p95 across 32 answerable non-title questions from the original
+0.953 paper-level Recall@6 at about 23 ms p95 across 32 answerable non-title questions from the original
 benchmark. The questions retain their original exact note-passage labels, so
 alternative relevant passages can count as misses. Hybrid search prefers at most
 two passages per paper when enough papers are available, and fills from the
@@ -33,7 +33,7 @@ zero Groq calls.
 ## Build or refresh
 
 Build from the committed snapshot using
-`python -m scripts.build_vector_db --source fixtures/arxiv-showcase-v1.json`.
+`python -m scripts.build_vector_db --source fixtures/arxiv-showcase-v1.json --output data/showcase-index`.
 For a fresh recent-paper snapshot, fetch with
 `python -m scripts.fetch_arxiv --per-category 175 --min-papers 500`,
 then run
@@ -41,3 +41,6 @@ then run
 The builder accepts additional recovered arXiv metadata files as positional
 arguments. A refresh uses a new result set. Preserve the committed snapshot
 when reproducing the measurements above.
+
+Reproduce the offline scale check with
+`python -m evaluation.run_corpus_check --index data/showcase-index`.
