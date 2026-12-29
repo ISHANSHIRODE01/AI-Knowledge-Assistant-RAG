@@ -26,6 +26,9 @@ class Citation(BaseModel):
     snippet: Optional[str] = None
     evidence_type: Optional[str] = None
     page: Optional[int] = None
+    section: Optional[str] = None
+    license: Optional[str] = None
+    authors: Optional[str] = None
 
 class QueryResponse(BaseModel):
     answer: str

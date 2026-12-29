@@ -21,7 +21,8 @@ COPY backend/ backend/
 COPY scripts/build_vector_db.py scripts/build_vector_db.py
 COPY fixtures/ fixtures/
 RUN OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 HF_HUB_DISABLE_XET=1 \
-    python -m scripts.build_vector_db --source fixtures/arxiv-showcase-v1.json --output /app/bundled-index
+    python -m scripts.build_vector_db --source fixtures/arxiv-showcase-v1.json \
+    --include fixtures/acl-abstracts-v1.json --include fixtures/acl-fulltext-v1.json --output /app/bundled-index
 ENV EMBEDDINGS_LOCAL_ONLY=true
 COPY --from=frontend /app/build /app/frontend-build
 RUN useradd --create-home appuser && mkdir -p /app/data && \

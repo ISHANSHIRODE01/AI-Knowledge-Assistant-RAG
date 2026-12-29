@@ -52,12 +52,15 @@ def _chunk_documents(records: list[dict]) -> list[Document]:
     return all_chunks
 
 
-def build(source: str, dest: str) -> int:
+def build(source: str, dest: str, *, include: list[str] | None = None) -> int:
     if not os.path.exists(source):
         raise SystemExit(f"{source} not found. Run scripts/prepare_documents.py first.")
 
     with open(source, encoding="utf-8") as fh:
         records = json.load(fh)
+    for path in include or []:
+        with open(path, encoding="utf-8") as fh:
+            records.extend(json.load(fh))
     logger.info("loaded %d documents", len(records))
 
     chunks = _chunk_documents(records)
@@ -73,8 +76,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Build the FAISS index")
     ap.add_argument("--source", default="data/processed/arxiv_ai_documents.json")
     ap.add_argument("--output", default=None, help="defaults to settings.FAISS_INDEX_PATH")
+    ap.add_argument("--include", action="append", default=[], help="Add this snapshot to the index")
     args = ap.parse_args()
-    build(args.source, args.output or settings.FAISS_INDEX_PATH)
+    build(args.source, args.output or settings.FAISS_INDEX_PATH, include=args.include)
 
 
 if __name__ == "__main__":

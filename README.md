@@ -9,11 +9,12 @@ insufficient-evidence response when the corpus lacks an answer.
 [Portfolio case study](https://ishan-portfolio-two-psi.vercel.app/projects/1) |
 [Serving benchmark](evaluation/SERVING_REPORT.md)
 
-Ask **How do DPR and ColBERT differ in what they store and compare for a passage?**
-The read-only showcase ships with **602 arXiv abstracts** and curated notes.
-The index contains **2,917 passages** across recent and foundational AI research.
-Click citations for the indexed excerpt and a link to the original paper PDF.
-See the [corpus snapshot and scale check](fixtures/ARXIV_SHOWCASE.md).
+Ask **How does RAGAS calculate faithfulness from individual statements?**
+The read-only showcase indexes **6,528 passages** from **602 arXiv abstracts**,
+**25 licensed ACL Anthology papers**, and curated notes. Full-text citations
+link to the exact physical PDF page.
+See the [full-text benchmark](fixtures/ACL_FULLTEXT.md) and the
+[arXiv corpus snapshot](fixtures/ARXIV_SHOWCASE.md).
 
 - **Retrieval and generation:** FAISS and BM25, optional MiniLM cross-encoder,
   and GPT-OSS 120B served through Groq. The Render showcase uses hybrid retrieval.
@@ -105,7 +106,7 @@ index is loading, follow startup with `docker compose logs -f`. Once ready,
 open a citation and compare the claim with its passage. Stop the stack with
 `docker compose down` to preserve the named volumes.
 
-The Docker build prepares the [expanded arXiv snapshot](fixtures/ARXIV_SHOWCASE.md)
+The Docker build prepares the arXiv and ACL full-text snapshots
 with a bundled FAISS index and embedding model. Startup reads that index and
 rebuilds BM25 from its stored passages. A persisted local index takes precedence.
 The original 19-passage corpus remains available for repeatable benchmark runs.

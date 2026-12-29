@@ -8,7 +8,7 @@ const examples = [
     'How do DPR and ColBERT represent passages differently?',
     'What does bidirectional pretraining mean in BERT?',
     'Where does RAG get knowledge outside its model weights?',
-    'What does HumanEval measure?',
+    'How does RAGAS calculate faithfulness from individual statements?',
 ];
 
 const ChatWindow = ({ docs, passages }) => {
@@ -94,7 +94,7 @@ const ChatWindow = ({ docs, passages }) => {
                             <section aria-labelledby="welcome-heading" className="mx-auto max-w-2xl py-6 sm:py-10 text-gray-900 dark:text-gray-100">
                                 <h2 id="welcome-heading" className="text-2xl sm:text-3xl font-bold">Explore AI research with sources</h2>
                                 <p className="mt-3 leading-relaxed text-sm sm:text-base text-gray-600 dark:text-gray-300">
-                                    Search arXiv abstracts and curated notes in AI, machine learning, language, and computer vision. Ask about a concept, compare methods, or look up a reported result.
+                                    Search arXiv abstracts and selected full papers on retrieval and RAG. Ask about a concept, compare methods, or look up how a paper evaluated its system.
                                     If the indexed sources don?t cover your question, the assistant will say so.
                                 </p>
 
@@ -111,8 +111,7 @@ const ChatWindow = ({ docs, passages }) => {
                                 <details className="mt-6 rounded-lg border border-gray-300 dark:border-gray-600 p-4 text-sm">
                                     <summary className="cursor-pointer font-semibold">What?s in the dataset?</summary>
                                     <p className="mt-3 leading-relaxed text-gray-600 dark:text-gray-300">
-                                        The library combines recent arXiv titles and abstracts with foundational papers, curated research notes, and a few demo notes.
-                                        The assistant can explain what the index covers. For details such as full methods, proofs, and tables, use the original PDFs.
+                                        The library includes arXiv abstracts, curated notes, and 25 licensed ACL Anthology papers indexed page by page. Use full-text sources for methods and evaluation details. For other papers, the assistant can answer from the abstract or notes.
                                     </p>
                                     {passages !== null && (
                                         <p className="mt-2 text-gray-600 dark:text-gray-300">
@@ -123,7 +122,7 @@ const ChatWindow = ({ docs, passages }) => {
                                         <div className="mt-4">
                                             <label htmlFor="paper-search" className="block font-medium">Find a paper</label>
                                             <input id="paper-search" value={paperSearch} onChange={event => setPaperSearch(event.target.value)}
-                                                placeholder="Search titles or arXiv IDs"
+                                                placeholder="Search titles or paper IDs"
                                                 className="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800" />
                                             <ul className="mt-3 space-y-2">
                                                 {matchingPapers.slice(0, 10).map(paper => (
@@ -144,7 +143,7 @@ const ChatWindow = ({ docs, passages }) => {
                                 </details>
 
                                 <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
-                                    Select a numbered citation to inspect the excerpt, then choose <strong>Open paper PDF</strong> to read the original.
+                                    Select a numbered citation to inspect the excerpt, then use the PDF link to read the original. Full-text citations open at the supporting page.
                                 </p>
                             </section>
                         )}
