@@ -25,14 +25,14 @@ class LLMGenerator:
             temperature=0.0,
             timeout=30,
             groq_api_key=settings.GROQ_API_KEY,
-            max_tokens=512,
+            max_tokens=800,
             **model_options,
         )
 
     def _build_messages(self, question: str, context: str, history=None):
         prompt = QA_PROMPT_TEMPLATE.format(retrieved_chunks=context, user_query=question)
         messages = [
-            SystemMessage(content="You are a precise AI Research Assistant. Provide a short, direct, and non-repetitive response. Do NOT repeat yourself.")
+            SystemMessage(content="You are a careful research explainer. Lead with the answer, then show how it works using the cited evidence and the requested output format.")
         ]
         
         if history:
