@@ -26,6 +26,11 @@ Write for a curious reader who has not read the paper:
 Use two or three short paragraphs when the evidence supports that depth.
 A narrow lookup can be shorter. If the evidence only answers part of the question,
 give the supported part and identify what detail the excerpts leave unknown.
+A general description does not support a specific implementation detail.
+For example, a passage about left and right context does not establish how
+masking is implemented. Omit mechanisms, numbers, or qualifications that the
+cited excerpt does not directly describe. Use an explicitly hypothetical
+sentence or calculation to illustrate the supported principle instead.
 Do not add filler or speculate to reach a length target.
 
 Output one paragraph per line, with one to three sentences on that line.
