@@ -41,3 +41,21 @@ def test_general_question_redirect_works_without_an_index_or_provider(message, m
     stream = client.post("/api/v1/stream", json={"question": message})
     frame = json.loads(stream.text.removeprefix("data: "))
     assert frame["final"] == reply["answer"] and frame["is_final"] and frame["abstained"]
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("what is ACL", "Association for Computational Linguistics"),
+    ("what is anthology", "An anthology is a collection of works"),
+    ("What is the ACL Anthology?", "selected full-text papers"),
+    ("what is arXiv?", "abstracts from selected arXiv papers"),
+])
+def test_collection_questions_work_without_an_index_or_provider(message, expected):
+    client = TestClient(main.app)
+    response = client.post("/api/v1/query", json={"question": message})
+    assert response.status_code == 200
+    answer = response.json()
+    assert expected in answer["answer"]
+    assert not answer["abstained"] and answer["citations"] == []
+    stream = client.post("/api/v1/stream", json={"question": message})
+    frame = json.loads(stream.text.removeprefix("data: "))
+    assert frame["final"] == answer["answer"] and frame["is_final"] and not frame["abstained"]

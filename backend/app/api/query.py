@@ -44,6 +44,28 @@ WELCOME_INTENT = re.compile(
     rf"{GREETING}|good (?:morning|afternoon|evening)|"
     r"help|what can (?:i ask|you do|you answer)|what can i ask (?:you|about)"
 )
+COLLECTION_QUESTION = re.compile(
+    rf"(?:{GREETING} )?(?:(?:what is|what s|whats|what does|define|explain|tell me about) )?"
+    r"(?:the )?(acl anthology|acl|anthology|arxiv)(?: mean| stand for)?(?: please)?"
+)
+ACL_ANTHOLOGY_REPLY = (
+    "ACL stands for Association for Computational Linguistics. The "
+    "[ACL Anthology](https://aclanthology.org/) is a library of research on language "
+    "and computing. This assistant indexes selected full-text papers from that library."
+)
+COLLECTION_REPLIES = {
+    "acl": ACL_ANTHOLOGY_REPLY,
+    "acl anthology": ACL_ANTHOLOGY_REPLY,
+    "anthology": (
+        "An anthology is a collection of works. Here, I mean the "
+        "[ACL Anthology](https://aclanthology.org/), a library of language research. "
+        "You can ask me about the papers from it that I've indexed."
+    ),
+    "arxiv": (
+        "[arXiv](https://arxiv.org/) is a public research repository. I index abstracts "
+        "from selected arXiv papers, so I can help with questions those abstracts cover."
+    ),
+}
 GENERAL_DEFINITION_INTENT = re.compile(
     rf"(?:{GREETING} )?(?:(?:what is|what s|whats|define|explain|tell me about|what does) )?"
     r"(?:machine learning|ml|artificial intelligence|ai|natural language processing|nlp|"
@@ -55,6 +77,8 @@ def quick_reply(question: str) -> QueryResponse | None:
     text = " ".join(re.sub(r"[^\w\s]", " ", question.casefold()).split())
     if WELCOME_INTENT.fullmatch(text):
         return QueryResponse(answer=WELCOME, citations=[], abstained=False)
+    if match := COLLECTION_QUESTION.fullmatch(text):
+        return QueryResponse(answer=COLLECTION_REPLIES[match[1]], citations=[], abstained=False)
     if GENERAL_DEFINITION_INTENT.fullmatch(text):
         return QueryResponse(answer=GENERAL_QUESTION_REDIRECT, citations=[], abstained=True)
     return None
