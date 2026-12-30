@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 from backend.app.rag.pipeline import RAGPipeline, event
 from backend.app.rag.generator import GenerationRateLimited
+from backend.app.core.constants import DATASET_GUIDANCE, GENERAL_QUESTION_REDIRECT
 from backend.app.core.logger import logger
 
 router = APIRouter()
@@ -37,62 +38,25 @@ class QueryResponse(BaseModel):
     citations: List[Citation]
     abstained: bool
 
-WELCOME = (
-    "Hello! Welcome to the AI Knowledge Assistant. Ask me about the indexed AI research papers: "
-    "I can explain a concept, compare methods, or look up an evaluation result from the available sources. "
-    "Try one of the example questions below to get started."
-)
+WELCOME = "Hello! Welcome to the AI Knowledge Assistant. " + DATASET_GUIDANCE
 GREETING = r"(?:hi+|he+llo+|he+y+)(?: there| bot| assistant)?"
 WELCOME_INTENT = re.compile(
     rf"{GREETING}|good (?:morning|afternoon|evening)|"
     r"help|what can (?:i ask|you do|you answer)|what can i ask (?:you|about)"
 )
-DEFINITION_INTENT = re.compile(
+GENERAL_DEFINITION_INTENT = re.compile(
     rf"(?:{GREETING} )?(?:(?:what is|what s|whats|define|explain|tell me about|what does) )?"
-    r"(?P<term>machine learning|ml|artificial intelligence|ai|natural language processing|nlp|"
+    r"(?:machine learning|ml|artificial intelligence|ai|natural language processing|nlp|"
     r"large language models?|llms?)(?: stand for)?(?: please)?"
 )
-PRIMERS = {
-    ("machine learning", "ml"): (
-        "**Machine learning (ML)** is a branch of AI where a system learns patterns from data "
-        "and uses them to make predictions or decisions on new inputs. During training, the model "
-        "adjusts based on examples. After training, you can test it on examples it has never seen."
-        "\n\n**Example:** A spam filter learns from emails labeled spam or legitimate, then predicts "
-        "whether a new email belongs in the spam folder."
-    ),
-    ("artificial intelligence", "ai"): (
-        "**Artificial intelligence (AI)** is the broad field of building systems that perform "
-        "tasks such as interpreting language, recognizing images, or planning actions. Machine "
-        "learning is one way to build these systems."
-        "\n\n**Example:** A navigation system can use a search algorithm to plan a route and a "
-        "learned model to estimate traffic delays."
-    ),
-    ("natural language processing", "nlp"): (
-        "**Natural language processing (NLP)** is the field of building systems that analyze or "
-        "generate human language."
-        "\n\n**Example:** A translation system takes a sentence in one language and produces "
-        "a sentence with a similar meaning in another."
-    ),
-    ("large language model", "large language models", "llm", "llms"): (
-        "**A large language model (LLM)** is a neural network trained on large amounts of text. "
-        "Generative LLMs learn to predict the next token and can repeat that process to produce "
-        "responses."
-        "\n\n**Example:** A chatbot can use an LLM to turn a question into an explanation."
-    ),
-}
-PRIMER_BY_TERM = {term: answer for terms, answer in PRIMERS.items() for term in terms}
 
 
 def quick_reply(question: str) -> QueryResponse | None:
     text = " ".join(re.sub(r"[^\w\s]", " ", question.casefold()).split())
     if WELCOME_INTENT.fullmatch(text):
         return QueryResponse(answer=WELCOME, citations=[], abstained=False)
-    if match := DEFINITION_INTENT.fullmatch(text):
-        answer = PRIMER_BY_TERM[match["term"]]
-        return QueryResponse(
-            answer=f"**Background primer**\n\n{answer}\n\nFor a cited research answer, try asking about a specific paper or method.",
-            citations=[], abstained=False,
-        )
+    if GENERAL_DEFINITION_INTENT.fullmatch(text):
+        return QueryResponse(answer=GENERAL_QUESTION_REDIRECT, citations=[], abstained=True)
     return None
 
 
@@ -129,7 +93,7 @@ async def stream_documents(request: QueryRequest):
     """Async generator stream using Server-Sent Events (SSE)."""
     if reply := quick_reply(request.question):
         return StreamingResponse(iter([event({
-            "final": reply.answer, "citations": [], "abstained": False, "is_final": True
+            "final": reply.answer, "citations": [], "abstained": reply.abstained, "is_final": True
         })]), media_type="text/event-stream")
     pipeline = get_rag_pipeline()
     try:
