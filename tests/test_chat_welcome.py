@@ -59,3 +59,31 @@ def test_collection_questions_work_without_an_index_or_provider(message, expecte
     stream = client.post("/api/v1/stream", json={"question": message})
     frame = json.loads(stream.text.removeprefix("data: "))
     assert frame["final"] == answer["answer"] and frame["is_final"] and not frame["abstained"]
+
+
+@pytest.mark.parametrize("message", [
+    "what is this rag project about? what dataset is used?",
+    "Hi! What dataset do you use?",
+    "What's in your corpus?",
+    "How does this chatbot work?",
+])
+def test_project_questions_use_demo_overview(message):
+    client = TestClient(main.app)
+    response = client.post("/api/v1/query", json={"question": message})
+    assert response.status_code == 200
+    answer = response.json()
+    assert "AI Knowledge Assistant" in answer["answer"]
+    assert "arXiv abstracts" in answer["answer"]
+    assert "ACL Anthology papers" in answer["answer"]
+    assert not answer["abstained"] and answer["citations"] == []
+    stream = client.post("/api/v1/stream", json={"question": message})
+    frame = json.loads(stream.text.removeprefix("data: "))
+    assert frame["final"] == answer["answer"] and frame["is_final"]
+
+
+@pytest.mark.parametrize("message", [
+    "What dataset does RAGLAB use?",
+    "What dataset is used? How does RAGLAB evaluate retrieval?",
+])
+def test_paper_dataset_questions_still_use_retrieval(message):
+    assert quick_reply(message) is None

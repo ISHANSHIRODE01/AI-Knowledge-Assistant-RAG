@@ -44,6 +44,22 @@ WELCOME_INTENT = re.compile(
     rf"{GREETING}|good (?:morning|afternoon|evening)|"
     r"help|what can (?:i ask|you do|you answer)|what can i ask (?:you|about)"
 )
+PROJECT_OVERVIEW = (
+    "This is the AI Knowledge Assistant, a research chatbot. It searches indexed passages "
+    "and uses them to answer questions with links to the supporting excerpts. The public demo "
+    "indexes arXiv abstracts, selected full-text ACL Anthology papers, and curated research notes "
+    "on AI, machine learning, language, and computer vision."
+)
+PROJECT_QUESTION = re.compile(
+    rf"(?:{GREETING} )?(?:"
+    r"(?:what is|what s|whats|tell me about) (?:this|your|the) "
+    r"(?:(?:rag|research) )?(?:project|app|chatbot|assistant)(?: about)?"
+    r"|(?:what|which) (?:dataset|corpus|sources|papers) "
+    r"(?:is used|are used|do you (?:use|index|search)|does this (?:app|project|assistant) use)"
+    r"|what(?: is| s) in (?:the|this|your) (?:dataset|corpus|index)"
+    r"|how does this (?:rag )?(?:app|project|chatbot|assistant) work"
+    r")"
+)
 COLLECTION_QUESTION = re.compile(
     rf"(?:{GREETING} )?(?:(?:what is|what s|whats|what does|define|explain|tell me about) )?"
     r"(?:the )?(acl anthology|acl|anthology|arxiv)(?: mean| stand for)?(?: please)?"
@@ -74,7 +90,17 @@ GENERAL_DEFINITION_INTENT = re.compile(
 
 
 def quick_reply(question: str) -> QueryResponse | None:
-    text = " ".join(re.sub(r"[^\w\s]", " ", question.casefold()).split())
+    clauses = [
+        " ".join(re.sub(r"[^\w\s]", " ", clause).split())
+        for clause in re.split(r"[?!.;\n]+", question.casefold())
+    ]
+    clauses = [clause for clause in clauses if clause]
+    if clauses and any(PROJECT_QUESTION.fullmatch(clause) for clause in clauses) and all(
+        PROJECT_QUESTION.fullmatch(clause) or WELCOME_INTENT.fullmatch(clause)
+        for clause in clauses
+    ):
+        return QueryResponse(answer=PROJECT_OVERVIEW, citations=[], abstained=False)
+    text = " ".join(clauses)
     if WELCOME_INTENT.fullmatch(text):
         return QueryResponse(answer=WELCOME, citations=[], abstained=False)
     if match := COLLECTION_QUESTION.fullmatch(text):
